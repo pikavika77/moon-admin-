@@ -124,38 +124,21 @@ function getDefaultBase() {
 }
 
 function getBase() {
-  const defaultBase = getDefaultBase();
-  const stored = localStorage.getItem('mnx_base_url');
-  if (stored) {
-    let clean = stored.trim().replace(/\/index\.(html?|php)$/i, '').replace(/\/+$/, '');
-    if (clean === window.location.origin && defaultBase !== window.location.origin) {
-      clean = defaultBase;
-      localStorage.setItem('mnx_base_url', clean);
-    }
-    return clean;
-  }
-  localStorage.setItem('mnx_base_url', defaultBase);
-  return defaultBase;
+  // Always use auto-detected admin panel URL (no localStorage dependency)
+  return getDefaultBase();
 }
 
 
 // Returns the public gallery site URL (separate from admin panel)
 function getPublicBase() {
-  // Check if user has manually set a custom public URL
-  const stored = localStorage.getItem('mnx_public_url');
-  if (stored && stored.trim() && !stored.includes('moon-admin')) {
-    return stored.trim().replace(/\/+$/, '');
-  }
-  // Auto-detect: try to find public site from common patterns
-  // Admin URL: github.io/moon-admin- -> strip, then check sibling repos
-  // Best approach: derive from admin URL by removing admin-specific path
-  const adminBase = getBase();
-  // If admin URL contains 'admin', try replacing with public repo name
-  // This won't work cross-repo - so we use a smarter detection:
-  // Strip any /admin suffix from the path
-  const withoutAdmin = adminBase.replace(/\/moon-admin[^/]*/i, '/moonlightx')
-                                .replace(/\/admin$/i, '');
-  return withoutAdmin;
+  // Admin panel is at /admin/ subfolder of main site
+  // So public site = same origin + path WITHOUT /admin
+  const origin = window.location.origin;
+  const path   = window.location.pathname
+                   .replace(/\/index\.(html?|php)$/i, '')
+                   .replace(/\/admin\/?$/i, '')   // strip /admin
+                   .replace(/\/+$/, '');
+  return (origin + path).replace(/\/+$/, '');
 }
 
 function getClientSiteUrl(c, base) {
@@ -242,6 +225,14 @@ async function handleRoute(user) {
         return;
       }
 
+      if (!user.emailVerified) {
+        await signOut(auth);
+        showView('login');
+        showErr('❌ Pehle apni Google email verify karo, phir login karo.');
+        resetGBtn();
+        document.getElementById('g-btn').style.display = 'flex';
+        return;
+      }
       clClientData = client;
       navigate(`admin/${client.username}`);
       return;
@@ -303,13 +294,24 @@ async function handleRoute(user) {
       }
     }
 
-    if (email !== OWNER && client.googleEmail && client.googleEmail.toLowerCase() !== email) {
-      await signOut(auth);
-      showView('login');
-      showErr(`❌ Access denied. This panel is for ${client.googleEmail}`);
-      resetGBtn();
-      document.getElementById('g-btn').style.display = 'flex';
-      return;
+    // Strict Gmail check - if googleEmail not set OR doesn't match, deny
+    if (email !== OWNER) {
+      if (!client.googleEmail) {
+        await signOut(auth);
+        showView('login');
+        showErr('❌ No Gmail registered for this panel. Contact admin.');
+        resetGBtn();
+        document.getElementById('g-btn').style.display = 'flex';
+        return;
+      }
+      if (client.googleEmail.toLowerCase() !== email) {
+        await signOut(auth);
+        showView('login');
+        showErr(`❌ Access denied. This panel is for ${client.googleEmail} only.`);
+        resetGBtn();
+        document.getElementById('g-btn').style.display = 'flex';
+        return;
+      }
     }
 
     if (email !== OWNER && client.status !== 'active') {
@@ -718,7 +720,7 @@ document.getElementById('sa-cm-save').addEventListener('click', async () => {
     todayVisits:    existing ? (existing.todayVisits   || 0) : 0,
     totalViews:     existing ? (existing.totalViews    || 0) : 0,
     adminUrl:       base + '/#/admin/' + username,
-    siteUrl:        existing ? getClientSiteUrl(existing, base) : base+'/#/'+username,
+    siteUrl:        getPublicBase()+'/#/'+username,
   };
 
   const btn = document.getElementById('sa-cm-save');

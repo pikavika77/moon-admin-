@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
-<title>Moon Light X — Admin Panel</title>
+<title>MoonNight X</title>
 <link rel="stylesheet" href="app.css"/>
 </head>
 <body>
@@ -11,7 +11,7 @@
 <!-- ══ LOGIN VIEW ════════════════════════════════════════════════════════ -->
 <div id="view-login" style="display:flex">
   <div class="lbox" id="login-box">
-    <div class="llogo" id="l-logo">Moon <span>Light X</span></div>
+    <div class="llogo" id="l-logo">Moon <span>Night X</span></div>
     <p class="lsub" id="l-sub">Loading...</p>
     <div class="lbadge owner" id="l-badge">ADMIN</div>
     <div class="linfo" id="l-info">Sign in with Google to continue</div>
@@ -31,7 +31,7 @@
 <!-- ══ SUPER ADMIN VIEW ══════════════════════════════════════════════════ -->
 <div id="view-super" style="display:none">
   <div class="topbar">
-    <div class="tlogo">Moon <span>Light X</span><span class="tbadge owner">SUPER ADMIN</span></div>
+    <div class="tlogo">Moon <span>Night X</span><span class="tbadge owner">SUPER ADMIN</span></div>
     <div class="tright">
       <span class="sdot live" id="sa-db-st">Connecting</span>
       <button class="btn btn-r btn-sm" id="sa-btn-add">+ Add Client</button>
@@ -161,28 +161,22 @@
               Ye woh domain hai jahan ye file host hai. Client URLs isi se banenge.<br>
               <strong style="color:var(--tx)">Jaise:</strong> <code style="background:var(--s2);padding:2px 6px;border-radius:4px;font-size:11px">https://moonlightx.qd.je</code>
             </div>
-            <div style="display:grid;gap:12px">
-              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
-                <div style="flex:1;min-width:200px">
-                  <div style="font-size:10px;font-weight:700;color:var(--mu);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">⚙️ Admin Panel Base URL</div>
-                  <div style="font-size:10px;color:var(--mu);margin-bottom:5px">Jahan admin panel host hai (ye URL)</div>
-                  <input id="sa-base-url" type="url" placeholder="https://pikavika77.github.io/moon-admin-"
-                    style="width:100%;padding:10px 14px;background:var(--bg);border:1px solid var(--br);border-radius:10px;color:var(--tx);font-size:13px;outline:none;box-sizing:border-box"/>
-                </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+              <div style="flex:1;min-width:200px">
+                <div style="font-size:10px;font-weight:700;color:var(--mu);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">⚙️ Admin Panel URL</div>
+                <input id="sa-base-url" type="url" placeholder="https://pikavika77.github.io/moon-admin-"
+                  style="width:100%;padding:10px 14px;background:var(--bg);border:1px solid var(--br);border-radius:10px;color:var(--tx);font-size:13px;outline:none;box-sizing:border-box"/>
               </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
-                <div style="flex:1;min-width:200px">
-                  <div style="font-size:10px;font-weight:700;color:var(--mu);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">🌐 Public Site Base URL</div>
-                  <div style="font-size:10px;color:var(--mu);margin-bottom:5px">Jahan public gallery host hai (alag repo/domain)</div>
-                  <input id="sa-public-url" type="url" placeholder="https://pikavika77.github.io/moonlightx"
-                    style="width:100%;padding:10px 14px;background:var(--bg);border:1px solid var(--br);border-radius:10px;color:var(--tx);font-size:13px;outline:none;box-sizing:border-box"/>
-                </div>
+              <div style="flex:1;min-width:200px">
+                <div style="font-size:10px;font-weight:700;color:var(--mu);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">🌐 Public Site URL <span style="color:#E02424">*zaroori</span></div>
+                <input id="sa-public-url" type="url" placeholder="https://pikavika77.github.io/moonlightx"
+                  style="width:100%;padding:10px 14px;background:var(--bg);border:1px solid var(--br);border-radius:10px;color:var(--tx);font-size:13px;outline:none;box-sizing:border-box"/>
               </div>
-              <button class="btn btn-r" id="sa-save-base" style="align-self:flex-start">💾 Save Both URLs</button>
+              <button class="btn btn-r" id="sa-save-base">💾 Save</button>
             </div>
             <div style="margin-top:12px;padding:12px 14px;background:var(--bg);border:1px solid var(--br);border-radius:10px;font-size:11px;font-family:monospace;color:var(--mu)">
               Preview Admin URL: <span id="sa-url-preview" style="color:var(--grn)">—</span><br>
-              Preview Site URL&nbsp;: <span id="sa-site-preview" style="color:var(--blu)">—</span>
+              Preview Site URL: <span id="sa-site-preview" style="color:var(--blu)">—</span>
             </div>
           </div>
         </div>
@@ -227,7 +221,6 @@
       <div class="sb-item" data-cl-page="images"><span class="ic">🖼️</span>Images<span class="sbn" id="cl-nb-img">0</span></div>
       <div class="sb-item" data-cl-page="categories"><span class="ic">📂</span>Categories<span class="sbn" id="cl-nb-cat">0</span></div>
       <div class="sb-item" data-cl-page="earning"><span class="ic">💰</span>My Earning</div>
-      <div class="sb-item" data-cl-page="profile"><span class="ic">✏️</span>My Profile</div>
       <div class="sb-foot">
         <div class="sb-user"><strong id="cl-email">—</strong>Client Admin</div>
         <button class="btn btn-g btn-sm" id="cl-btn-logout2" style="width:100%;justify-content:center">Sign Out</button>
@@ -293,52 +286,7 @@
         </div>
       </div>
 
-      <!-- PROFILE / SITE SETTINGS -->
-      <div class="page" id="cl-page-profile">
-        <div class="phdr"><div class="ptitle">✏️ My Profile &amp; Social Links</div></div>
-        <div class="card">
-          <div class="chdr"><div class="ctitle">👤 Profile Info</div></div>
-          <div class="cbody" style="display:grid;gap:14px">
-            <div>
-              <label style="font-size:11px;font-weight:600;color:var(--mu);text-transform:uppercase;letter-spacing:.05em;display:block;margin-bottom:6px">Display Name (visitors ko dikhega)</label>
-              <input id="cl-p-name" placeholder="Ravi Gallery" style="width:100%;padding:9px 13px;background:var(--bg);border:1px solid var(--br);border-radius:10px;color:var(--tx);font-size:13px;outline:none;box-sizing:border-box"/>
-            </div>
-            <div>
-              <label style="font-size:11px;font-weight:600;color:var(--mu);text-transform:uppercase;letter-spacing:.05em;display:block;margin-bottom:6px">Bio / Description (gallery ke baare mein)</label>
-              <textarea id="cl-p-bio" placeholder="Premium 18+ content gallery..." style="width:100%;min-height:70px;padding:9px 13px;background:var(--bg);border:1px solid var(--br);border-radius:10px;color:var(--tx);font-size:13px;outline:none;resize:vertical;box-sizing:border-box"></textarea>
-            </div>
-            <div>
-              <label style="font-size:11px;font-weight:600;color:var(--mu);text-transform:uppercase;letter-spacing:.05em;display:block;margin-bottom:6px">Profile / Banner Image URL</label>
-              <input id="cl-p-avatar" type="url" placeholder="https://i.imgur.com/yourphoto.jpg" style="width:100%;padding:9px 13px;background:var(--bg);border:1px solid var(--br);border-radius:10px;color:var(--tx);font-size:13px;outline:none;box-sizing:border-box"/>
-            </div>
-          </div>
-        </div>
-        <div class="card" style="margin-top:14px">
-          <div class="chdr"><div class="ctitle">🔗 Social Media Links</div></div>
-          <div class="cbody" style="display:grid;gap:12px">
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-              <div>
-                <label style="font-size:11px;font-weight:600;color:var(--mu);display:block;margin-bottom:5px">📸 Instagram URL</label>
-                <input id="cl-p-instagram" type="url" placeholder="https://instagram.com/username" style="width:100%;padding:9px 13px;background:var(--bg);border:1px solid var(--br);border-radius:10px;color:var(--tx);font-size:12px;outline:none;box-sizing:border-box"/>
-              </div>
-              <div>
-                <label style="font-size:11px;font-weight:600;color:var(--mu);display:block;margin-bottom:5px">📱 Telegram URL</label>
-                <input id="cl-p-telegram" type="url" placeholder="https://t.me/username" style="width:100%;padding:9px 13px;background:var(--bg);border:1px solid var(--br);border-radius:10px;color:var(--tx);font-size:12px;outline:none;box-sizing:border-box"/>
-              </div>
-            </div>
-            <div style="font-size:11px;color:var(--mu);background:var(--s2);padding:10px 14px;border-radius:8px">
-              ⚠️ <strong>Note:</strong> Sirf social links daal sakte ho — legal policies (Terms, Privacy, DMCA) change nahi hongi.
-            </div>
-          </div>
-        </div>
-        <div style="margin-top:16px;display:flex;gap:10px;justify-content:flex-end">
-          <button class="btn btn-g btn-sm" id="cl-p-reset">↩ Reset</button>
-          <button class="btn btn-r" id="cl-p-save">💾 Save Profile</button>
-        </div>
-        <div id="cl-p-msg" style="margin-top:12px;font-size:12px;text-align:right;display:none"></div>
-      </div>
-
-            <!-- EARNING -->
+      <!-- EARNING -->
       <div class="page" id="cl-page-earning">
         <div class="phdr"><div class="ptitle">💰 My Earning</div></div>
         <div class="sgrid">
@@ -381,36 +329,6 @@
       </div>
       <div class="fg"><label>Adsterra Site ID</label><input id="sa-cm-adsterra" placeholder="123456"/></div>
       <div class="fg full"><label>Notes</label><textarea id="sa-cm-notes" style="min-height:55px"></textarea></div>
-      <div class="fg full" style="grid-column:1/-1;border-top:1px solid var(--br);padding-top:14px;margin-top:4px">
-        <div style="font-size:11px;font-weight:700;color:var(--mu);text-transform:uppercase;letter-spacing:.06em;margin-bottom:12px">📺 Adsterra Ad Codes — Client ki site pe auto-lagenge</div>
-        <div style="display:grid;gap:12px">
-          <div>
-            <label style="font-size:11px;font-weight:600;color:var(--tx);display:block;margin-bottom:4px">🔴 Popunder <span style="color:var(--mu);font-weight:400">(sabse zyada earning)</span></label>
-            <textarea id="sa-cm-ad-popunder" style="width:100%;min-height:55px;padding:8px 10px;background:var(--bg);border:1px solid var(--br);border-radius:8px;color:var(--tx);font-family:monospace;font-size:10px;outline:none;resize:vertical;box-sizing:border-box" placeholder="&lt;script&gt;...popunder...&lt;/script&gt;"></textarea>
-          </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-            <div>
-              <label style="font-size:11px;font-weight:600;color:var(--tx);display:block;margin-bottom:4px">📐 Banner 728×90 <span style="color:var(--mu);font-weight:400">(desktop)</span></label>
-              <textarea id="sa-cm-ad-banner728" style="width:100%;min-height:50px;padding:8px 10px;background:var(--bg);border:1px solid var(--br);border-radius:8px;color:var(--tx);font-family:monospace;font-size:10px;outline:none;resize:vertical;box-sizing:border-box" placeholder="&lt;script&gt;...728x90...&lt;/script&gt;"></textarea>
-            </div>
-            <div>
-              <label style="font-size:11px;font-weight:600;color:var(--tx);display:block;margin-bottom:4px">📱 Banner 320×50 <span style="color:var(--mu);font-weight:400">(mobile)</span></label>
-              <textarea id="sa-cm-ad-banner320" style="width:100%;min-height:50px;padding:8px 10px;background:var(--bg);border:1px solid var(--br);border-radius:8px;color:var(--tx);font-family:monospace;font-size:10px;outline:none;resize:vertical;box-sizing:border-box" placeholder="&lt;script&gt;...320x50...&lt;/script&gt;"></textarea>
-            </div>
-            <div>
-              <label style="font-size:11px;font-weight:600;color:var(--tx);display:block;margin-bottom:4px">📦 Box 300×250 <span style="color:var(--mu);font-weight:400">(in-content)</span></label>
-              <textarea id="sa-cm-ad-box300" style="width:100%;min-height:50px;padding:8px 10px;background:var(--bg);border:1px solid var(--br);border-radius:8px;color:var(--tx);font-family:monospace;font-size:10px;outline:none;resize:vertical;box-sizing:border-box" placeholder="&lt;script&gt;...300x250...&lt;/script&gt;"></textarea>
-            </div>
-            <div>
-              <label style="font-size:11px;font-weight:600;color:var(--tx);display:block;margin-bottom:4px">🔗 Smart Link</label>
-              <textarea id="sa-cm-ad-smart" style="width:100%;min-height:50px;padding:8px 10px;background:var(--bg);border:1px solid var(--br);border-radius:8px;color:var(--tx);font-family:monospace;font-size:10px;outline:none;resize:vertical;box-sizing:border-box" placeholder="&lt;script&gt;...smart link...&lt;/script&gt;"></textarea>
-            </div>
-          </div>
-        </div>
-        <div style="font-size:10px;color:var(--mu);background:var(--s2);padding:8px 12px;border-radius:7px;margin-top:10px">
-          ℹ️ Adsterra se code copy karo → paste karo → Save. Client ki gallery pe auto activate.
-        </div>
-      </div>
     </div>
     <div class="mfoot">
       <button class="btn btn-g" id="sa-cm-cancel">Cancel</button>

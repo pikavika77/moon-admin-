@@ -120,19 +120,11 @@ function getDefaultBase() {
   let path = window.location.pathname || '';
   path = path.replace(/\/index\.(html?|php)$/i, '');
   path = path.replace(/\/+$/, '');
-  // Strip /admin so public site URL always points to root, not admin folder
-  path = path.replace(/\/admin$/i, '');
-  path = path.replace(/\/+$/, '');
   return (window.location.origin + path).replace(/\/+$/, '');
 }
 
 function getBase() {
   const defaultBase = getDefaultBase();
-  // Clear old cached base if it ends with /admin (wrong value from old version)
-  const cached = localStorage.getItem('mnx_base_url');
-  if (cached && cached.replace(/\/+$/, '').endsWith('/admin')) {
-    localStorage.removeItem('mnx_base_url');
-  }
   const stored = localStorage.getItem('mnx_base_url');
   if (stored) {
     let clean = stored.trim().replace(/\/index\.(html?|php)$/i, '').replace(/\/+$/, '');
@@ -146,25 +138,30 @@ function getBase() {
   return defaultBase;
 }
 
+
+// Returns the public gallery site URL (separate from admin panel)
 function getPublicBase() {
+  // Check if user has manually set a custom public URL
   const stored = localStorage.getItem('mnx_public_url');
-  if (stored && stored.trim()) {
+  if (stored && stored.trim() && !stored.includes('moon-admin')) {
     return stored.trim().replace(/\/+$/, '');
   }
-  return getBase();
+  // Auto-detect: try to find public site from common patterns
+  // Admin URL: github.io/moon-admin- -> strip, then check sibling repos
+  // Best approach: derive from admin URL by removing admin-specific path
+  const adminBase = getBase();
+  // If admin URL contains 'admin', try replacing with public repo name
+  // This won't work cross-repo - so we use a smarter detection:
+  // Strip any /admin suffix from the path
+  const withoutAdmin = adminBase.replace(/\/moon-admin[^/]*/i, '/moonlightx')
+                                .replace(/\/admin$/i, '');
+  return withoutAdmin;
 }
 
 function getClientSiteUrl(c, base) {
   if (!c) return '';
-  const publicBase = getPublicBase();
-  if (!c.siteUrl || c.siteUrl.includes('/#/' + c.username) || c.siteUrl.startsWith(window.location.origin + '/#/')) {
-    return `${publicBase}/#/${c.username}`;
-  }
-  // Update stale siteUrl if it's pointing to admin domain
-  if (c.siteUrl && c.siteUrl.includes(window.location.hostname) && !c.siteUrl.includes('/#/admin/')) {
-    return `${publicBase}/#/${c.username}`;
-  }
-  return `${publicBase}/#/${c.username}`;
+  const pub = getPublicBase();
+  return `${pub}/#/${c.username}`;
 }
 
 // ── AUTH STATE & ROUTE HANDLING ────────────────────────────────────────
@@ -179,8 +176,6 @@ function resetGBtn() {
     const result = await getRedirectResult(auth);
     if (result?.user) {
       console.log('Redirect sign-in success:', result.user.email);
-      // Redirect flow completed - process the user
-      await handleRoute(result.user);
     }
   } catch(e) {
     console.error('Redirect result error:', e.code, e.message);
@@ -244,13 +239,6 @@ async function handleRoute(user) {
         resetGBtn();
         document.getElementById('g-btn').style.display = 'flex';
         setupLoginUI(route);
-        return;
-      }
-      if (!user.emailVerified) {
-        await signOut(auth);
-        showErr('❌ Pehle apni Google email verify karo, phir login karo.');
-        resetGBtn();
-        document.getElementById('g-btn').style.display = 'flex';
         return;
       }
 
@@ -346,7 +334,7 @@ async function handleRoute(user) {
   }
 }
 
-onAuthStateChanged(auth, async user => { await handleRoute(user); });
+onAuthStateChanged(auth, user => handleRoute(user));
 window.addEventListener('hashchange', () => handleRoute(auth.currentUser));
 
 function showView(name) {
@@ -595,9 +583,10 @@ document.getElementById('sa-q-client')?.addEventListener('input', saRenderClient
 // SHARE MODAL
 function saShowShareModal(clientId) {
   const c    = saClients.find(x => x.id === clientId); if(!c) return;
-  const base = getBase();
-  const adminUrl = `${base}/#/admin/${c.username}`;
-  const siteUrl  = getClientSiteUrl(c, base);
+  const base      = getBase();
+  const publicBase = getPublicBase();
+  const adminUrl  = `${base}/#/admin/${c.username}`;
+  const siteUrl   = `${publicBase}/#/${c.username}`;
 
   document.getElementById('sm-name').textContent       = c.name;
   document.getElementById('sm-admin-url').textContent  = adminUrl;
@@ -616,11 +605,7 @@ function saShowShareModal(clientId) {
   };
   document.getElementById('sm-open-site').onclick  = () => window.open(siteUrl, '_blank');
   document.getElementById('sm-copy-both').onclick  = () => {
-    const msg = `🌙 Moon Light X — Aapke Links:
-
-📌 Ye links sirf aapke liye hain.
-
-Hi! Ye rahe aapke Moon Light X ke 2 links:\n\n⚙️ Admin Panel (images manage karo):\n${adminUrl}\n\n🌐 Public Gallery (visitors dekhenge):\n${siteUrl}\n\nAdmin panel pe apni Gmail (${c.googleEmail}) se login karo.`;
+    const msg = `Hi! Ye rahe aapke 2 links:\n\n⚙️ Admin Panel:\n${adminUrl}\n\n🌐 Real Site:\n${siteUrl}\n\nAdmin panel pe apni Gmail se login karo.`;
     navigator.clipboard.writeText(msg);
     document.getElementById('sm-copy-both').textContent = '✅ Copied!';
     setTimeout(() => document.getElementById('sm-copy-both').textContent = '📋 Copy Both Links', 2000);
@@ -660,7 +645,7 @@ function saOpenAdd() {
   saEditId = null;
   document.getElementById('sa-cm-title').textContent = '👥 Add New Client';
   document.getElementById('sa-cm-save').textContent  = '💾 Save & Generate URLs';
-  ['sa-cm-name','sa-cm-email','sa-cm-username','sa-cm-adsterra','sa-cm-notes','sa-cm-ad-popunder','sa-cm-ad-banner728','sa-cm-ad-banner320','sa-cm-ad-box300','sa-cm-ad-smart'].forEach(id => document.getElementById(id).value = '');
+  ['sa-cm-name','sa-cm-email','sa-cm-username','sa-cm-adsterra','sa-cm-notes'].forEach(id => document.getElementById(id).value = '');
   document.getElementById('sa-cm-pct').value = 40;
   document.getElementById('sa-pct-val').textContent  = '40';
   document.getElementById('sa-keep-val').textContent = '60';
@@ -678,11 +663,6 @@ function saOpenEdit(id) {
   document.getElementById('sa-cm-username').value      = c.username||'';
   document.getElementById('sa-cm-adsterra').value      = c.adsterraSiteId||'';
   document.getElementById('sa-cm-notes').value         = c.notes||'';
-  document.getElementById('sa-cm-ad-popunder').value  = c.adPopunder  ||'';
-  document.getElementById('sa-cm-ad-banner728').value = c.adBanner728 ||'';
-  document.getElementById('sa-cm-ad-banner320').value = c.adBanner320 ||'';
-  document.getElementById('sa-cm-ad-box300').value    = c.adBox300    ||'';
-  document.getElementById('sa-cm-ad-smart').value     = c.adSmart     ||'';
   document.getElementById('sa-cm-status').value        = c.status||'active';
   const pct = c.earningPercent||40;
   document.getElementById('sa-cm-pct').value           = pct;
@@ -731,11 +711,6 @@ document.getElementById('sa-cm-save').addEventListener('click', async () => {
     status:         document.getElementById('sa-cm-status').value || 'active',
     adsterraSiteId: document.getElementById('sa-cm-adsterra').value.trim(),
     notes:          document.getElementById('sa-cm-notes').value.trim(),
-    adPopunder:     document.getElementById('sa-cm-ad-popunder')?.value.trim()||'',
-    adBanner728:    document.getElementById('sa-cm-ad-banner728')?.value.trim()||'',
-    adBanner320:    document.getElementById('sa-cm-ad-banner320')?.value.trim()||'',
-    adBox300:       document.getElementById('sa-cm-ad-box300')?.value.trim()||'',
-    adSmart:        document.getElementById('sa-cm-ad-smart')?.value.trim()||'',
     createdAt:      existing ? (existing.createdAt || new Date().toISOString()) : new Date().toISOString(),
     updatedAt:      new Date().toISOString(),
     totalEarning:   existing ? (existing.totalEarning  || 0) : 0,
@@ -934,34 +909,42 @@ document.getElementById('sa-btn-earn').addEventListener('click', async () => {
 
 // SETTINGS
 function saLoadSettings() {
-  const base       = getBase();
-  const publicBase = getPublicBase();
-  document.getElementById('sa-base-url').value   = base;
-  if (document.getElementById('sa-public-url')) {
-    document.getElementById('sa-public-url').value = publicBase !== base ? publicBase : '';
-  }
+  const base = getBase();
+  const pub  = getPublicBase(); // auto-detected or user-set
+  document.getElementById('sa-base-url').value    = base;
+  document.getElementById('sa-public-url').value  = pub;
   document.getElementById('sa-url-preview').textContent  = base + '/#/admin/username';
-  document.getElementById('sa-site-preview').textContent = publicBase + '/#/username';
+  document.getElementById('sa-site-preview').textContent = pub + '/#/username';
 }
 document.getElementById('sa-base-url').addEventListener('input', () => {
   let v = document.getElementById('sa-base-url').value.trim().replace(/\/index\.(html?|php)$/i, '').replace(/\/+$/, '');
   const displayBase = v || getBase();
+  const pubPreview = (document.getElementById('sa-public-url')?.value.trim() || getPublicBase());
   document.getElementById('sa-url-preview').textContent  = displayBase + '/#/admin/username';
-  document.getElementById('sa-site-preview').textContent = displayBase + '/#/username';
+  document.getElementById('sa-site-preview').textContent = pubPreview + '/#/username';
+});
+
+// Public URL field - live preview update
+document.getElementById('sa-public-url')?.addEventListener('input', () => {
+  let pv = document.getElementById('sa-public-url').value.trim().replace(/\/+$/, '');
+  if (pv) {
+    localStorage.setItem('mnx_public_url', pv);
+    document.getElementById('sa-site-preview').textContent = pv + '/#/username';
+  }
 });
 document.getElementById('sa-save-base').addEventListener('click', () => {
   let url = document.getElementById('sa-base-url').value.trim().replace(/\/index\.(html?|php)$/i, '').replace(/\/+$/, '');
   if (!url) url = getDefaultBase();
   localStorage.setItem('mnx_base_url', url);
   document.getElementById('sa-base-url').value = url;
-  // Also save public site URL
-  let pubUrl = document.getElementById('sa-public-url')?.value.trim().replace(/\/index\.(html?|php)$/i, '').replace(/\/+$/, '') || '';
+  const pubUrl = (document.getElementById('sa-public-url')?.value || '').trim().replace(/\/+$/, '');
   if (pubUrl) {
     localStorage.setItem('mnx_public_url', pubUrl);
-    document.getElementById('sa-public-url').value = pubUrl;
+    toast('✅ URLs saved! Ab sahi public link generate hoga.');
+  } else {
+    toast('✅ Admin URL saved. Settings mein Public Site URL bhi daalo!');
   }
-  toast('✅ URLs saved! Ab share karo — sahi links generate honge.');
-  saAddLog('edit','Updated URLs — Admin: '+url+' | Public: '+(pubUrl||'same as admin'));
+  saAddLog('edit', 'Admin URL: ' + url + ' | Public URL: ' + (pubUrl || 'not set'));
 });
 
 // ACTIVITY CONTROLS
@@ -984,12 +967,9 @@ function clShowPage(name) {
   document.getElementById('cl-page-'+name)?.classList.add('on');
   document.querySelector(`[data-cl-page="${name}"]`)?.classList.add('on');
   if(name==='earning') clRenderEarning();
-  if(name==='profile')  clLoadProfile();
 }
 document.querySelectorAll('[data-cl-page]').forEach(el => el.addEventListener('click', () => clShowPage(el.dataset.clPage)));
 document.querySelectorAll('[data-cl-goto]').forEach(el  => el.addEventListener('click', () => clShowPage(el.dataset.clGoto)));
-document.getElementById('cl-p-save')?.addEventListener('click', clSaveProfile);
-document.getElementById('cl-p-reset')?.addEventListener('click', clResetProfile);
 
 function clInitDB(clientId) {
   if (!clientId) return;
@@ -1028,8 +1008,6 @@ function clInitDB(clientId) {
     const pctBar = Math.min((earn/1000)*100,100);
     document.getElementById('cl-earn-fill').style.width   = pctBar+'%';
     document.getElementById('cl-earn-pct-lbl').textContent= pctBar.toFixed(0)+'%';
-    clLoadProfile();
-    clLoadProfile();
   };
 
   onValue(ref(db,`superAdmin/clients/${clientId}`), handleClientDataSnap, err => {
@@ -1040,54 +1018,6 @@ function clInitDB(clientId) {
     console.warn('clInitDB clients info listener warning:', err);
   });
 }
-
-// ── PROFILE / SOCIAL LINKS ─────────────────────────────────────────────
-
-function clLoadProfile() {
-  if (!clClientData) return;
-  const p = clClientData.profile || {};
-  document.getElementById('cl-p-name').value      = clClientData.name  || p.name      || '';
-  document.getElementById('cl-p-bio').value       = p.bio       || '';
-  document.getElementById('cl-p-avatar').value    = p.avatar    || '';
-  document.getElementById('cl-p-instagram').value = p.instagram || '';
-  document.getElementById('cl-p-telegram').value  = p.telegram  || '';
-}
-
-async function clSaveProfile() {
-  const btn = document.getElementById('cl-p-save');
-  const msg = document.getElementById('cl-p-msg');
-  btn.disabled = true;
-  btn.textContent = 'Saving...';
-  try {
-    const profile = {
-      bio:       document.getElementById('cl-p-bio').value.trim(),
-      avatar:    document.getElementById('cl-p-avatar').value.trim(),
-      instagram: document.getElementById('cl-p-instagram').value.trim(),
-      telegram:  document.getElementById('cl-p-telegram').value.trim(),
-    };
-    await set(ref(db, `clients/${clClientId}/info/profile`), profile);
-    msg.style.display = 'block';
-    msg.style.color   = 'var(--grn)';
-    msg.textContent   = '✅ Profile saved! Visitors ko abhi dikhega.';
-    setTimeout(() => { msg.style.display = 'none'; }, 4000);
-  } catch(e) {
-    msg.style.display = 'block';
-    msg.style.color   = 'var(--red)';
-    msg.textContent   = '❌ Save failed: ' + e.message;
-  }
-  btn.disabled = false;
-  btn.textContent = '💾 Save Profile';
-}
-
-function clResetProfile() {
-  clLoadProfile();
-  const msg = document.getElementById('cl-p-msg');
-  msg.style.display = 'block';
-  msg.style.color   = 'var(--mu)';
-  msg.textContent   = 'Reset ho gaya.';
-  setTimeout(() => { msg.style.display = 'none'; }, 2000);
-}
-
 
 function clRenderDashImgs() {
   document.getElementById('cl-dash-imgs').innerHTML = clImages.slice(0,12).map(img=>`

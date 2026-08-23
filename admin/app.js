@@ -138,10 +138,16 @@ function getBase() {
   return defaultBase;
 }
 
+function getPublicBase() {
+  const stored = localStorage.getItem('mnx_public_url');
+  if (stored && stored.trim()) return stored.trim().replace(/\/+$/, '');
+  return getBase();
+}
+
 function getClientSiteUrl(c, base) {
   if (!c) return '';
   if (!c.siteUrl || c.siteUrl.includes('/#/' + c.username) || c.siteUrl.startsWith(window.location.origin + '/#/')) {
-    return `${base}/#/${c.username}`;
+    return `${getPublicBase()}/#/${c.username}`;
   }
   return c.siteUrl;
 }
@@ -469,6 +475,10 @@ function saRenderDashLog() {
 
 // DB
 function saInitDB() {
+  get(ref(db, 'superAdmin/settings/publicUrl')).then(snap => {
+    if (snap.exists()) localStorage.setItem('mnx_public_url', snap.val());
+  }).catch(() => {});
+
   onValue(ref(db, 'superAdmin/clients'), snap => {
     saClients = snapToArray(snap);
     document.getElementById('sa-db-st').textContent   = 'Live';
@@ -574,7 +584,7 @@ function saShowShareModal(clientId) {
   const c    = saClients.find(x => x.id === clientId); if(!c) return;
   const base = getBase();
   const adminUrl = `${base}/#/admin/${c.username}`;
-  const siteUrl  = getClientSiteUrl(c, base);
+  const siteUrl  = `${getPublicBase()}/#/${c.username}`;
 
   document.getElementById('sm-name').textContent       = c.name;
   document.getElementById('sm-admin-url').textContent  = adminUrl;
@@ -912,21 +922,36 @@ document.getElementById('sa-btn-earn').addEventListener('click', async () => {
 // SETTINGS
 function saLoadSettings() {
   const base = getBase();
+  const pubBase = getPublicBase();
   document.getElementById('sa-base-url').value = base;
+  if (document.getElementById('sa-public-url')) {
+    document.getElementById('sa-public-url').value = localStorage.getItem('mnx_public_url') || '';
+  }
   document.getElementById('sa-url-preview').textContent  = base + '/#/admin/username';
-  document.getElementById('sa-site-preview').textContent = base + '/#/username';
+  document.getElementById('sa-site-preview').textContent = pubBase + '/#/username';
 }
-document.getElementById('sa-base-url').addEventListener('input', () => {
+function saUpdatePreview() {
   let v = document.getElementById('sa-base-url').value.trim().replace(/\/index\.(html?|php)$/i, '').replace(/\/+$/, '');
   const displayBase = v || getBase();
+  let pv = document.getElementById('sa-public-url')?.value.trim().replace(/\/+$/, '');
+  const displayPub = pv || getPublicBase();
   document.getElementById('sa-url-preview').textContent  = displayBase + '/#/admin/username';
-  document.getElementById('sa-site-preview').textContent = displayBase + '/#/username';
-});
+  document.getElementById('sa-site-preview').textContent = displayPub + '/#/username';
+}
+document.getElementById('sa-base-url').addEventListener('input', saUpdatePreview);
+document.getElementById('sa-public-url')?.addEventListener('input', saUpdatePreview);
 document.getElementById('sa-save-base').addEventListener('click', () => {
   let url = document.getElementById('sa-base-url').value.trim().replace(/\/index\.(html?|php)$/i, '').replace(/\/+$/, '');
   if (!url) url = getDefaultBase();
   localStorage.setItem('mnx_base_url', url);
   document.getElementById('sa-base-url').value = url;
+
+  const pubUrl = document.getElementById('sa-public-url')?.value.trim().replace(/\/+$/, '');
+  if (pubUrl) {
+    localStorage.setItem('mnx_public_url', pubUrl);
+    set(ref(db, 'superAdmin/settings/publicUrl'), pubUrl);
+  }
+
   toast('✅ Base URL saved!');
   saAddLog('edit','Updated base URL: '+url);
 });

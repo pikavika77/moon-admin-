@@ -38,6 +38,15 @@
       <button class="btn btn-g btn-sm" id="sa-btn-logout">Logout</button>
     </div>
   </div>
+
+  <!-- ⚠️ Public URL Warning Banner -->
+  <div id="public-url-banner" style="display:none;align-items:center;gap:12px;background:#2d1700;border-bottom:1px solid #f59e0b;padding:10px 20px;font-size:12px;color:#fcd34d;flex-wrap:wrap">
+    <span style="font-size:16px">⚠️</span>
+    <span style="flex:1"><strong>Public Site URL set nahi hai!</strong> Clients ke liye sahi real site URL generate nahi hogi. Settings mein jaake set karo.</span>
+    <button onclick="document.querySelectorAll('.sb-item').forEach(e=>e.classList.remove('on'));document.querySelector('[data-sa-page=settings]').classList.add('on');document.querySelectorAll('.page').forEach(e=>e.classList.remove('active'));document.getElementById('sa-page-settings').classList.add('active');"
+      style="background:#f59e0b;color:#000;border:none;border-radius:6px;padding:5px 12px;font-size:11px;font-weight:700;cursor:pointer">⚙️ Settings Kholein</button>
+  </div>
+
   <div class="bwrap">
     <aside class="sb super-nav">
       <div class="sb-sec">Main</div>
@@ -178,7 +187,15 @@
                     style="width:100%;padding:10px 14px;background:var(--bg);border:1px solid var(--br);border-radius:10px;color:var(--tx);font-size:13px;outline:none;box-sizing:border-box"/>
                 </div>
               </div>
-              <button class="btn btn-r" id="sa-save-base" style="align-self:flex-start">💾 Save Both URLs</button>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+                <div style="flex:1;min-width:200px">
+                  <div style="font-size:10px;font-weight:700;color:#7dd3fc;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">📦 App Files Base URL</div>
+                  <div style="font-size:10px;color:var(--mu);margin-bottom:5px">Jahan app.js aur app.css host hain — generated sites yahan se load karengi (khali chodo agar Public URL se same hai)</div>
+                  <input id="sa-app-files-url" type="url" placeholder="https://moonlightx.qd.je (ya Public URL)"
+                    style="width:100%;padding:10px 14px;background:var(--bg);border:1px solid #1a3060;border-radius:10px;color:var(--tx);font-size:13px;outline:none;box-sizing:border-box"/>
+                </div>
+              </div>
+              <button class="btn btn-r" id="sa-save-base" style="align-self:flex-start">💾 Save All URLs</button>
             </div>
             <div style="margin-top:12px;padding:12px 14px;background:var(--bg);border:1px solid var(--br);border-radius:10px;font-size:11px;font-family:monospace;color:var(--mu)">
               Preview Admin URL: <span id="sa-url-preview" style="color:var(--grn)">—</span><br>
@@ -439,13 +456,21 @@
 
     <div style="margin-bottom:20px">
       <div style="font-size:10px;font-weight:800;color:var(--blu);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px">🌐 Real Site URL</div>
+
+      <!-- Warning if public URL not set -->
+      <div id="sm-public-warn" style="display:none;align-items:center;gap:8px;background:#2d1700;border:1px solid #f59e0b;border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:11px;color:#fcd34d">
+        ⚠️ <span>Public Site URL set nahi hai — Settings mein jaake set karo pehle!</span>
+      </div>
+
       <div style="background:var(--bg);border:1px solid #1a3060;border-radius:12px;padding:12px 14px;margin-bottom:8px">
         <div id="sm-site-url" style="font-size:12px;color:var(--blu);font-family:monospace;word-break:break-all"></div>
       </div>
-      <div style="display:flex;gap:6px">
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
         <button class="btn btn-sm" style="background:#0a1225;color:var(--blu);border:1px solid #1a3060" id="sm-copy-site">📋 Copy</button>
         <button class="btn btn-g btn-sm" id="sm-open-site">🔗 Open</button>
+        <button class="btn btn-sm" style="background:#0a1225;color:#7dd3fc;border:1px solid #7dd3fc;font-weight:700" id="sm-download-site">📦 Download Site File</button>
       </div>
+      <div style="font-size:10px;color:var(--mu2);margin-top:6px">📦 "Download Site File" = Is client ke liye ek custom HTML file — GitHub Pages ya kisi bhi hosting pe deploy karo</div>
     </div>
 
     <div style="background:var(--bg);border:1px solid var(--br);border-radius:12px;padding:14px;margin-bottom:16px">

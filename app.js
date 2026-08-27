@@ -147,28 +147,24 @@ function getBase() {
 }
 
 function getPublicBase() {
-  // Try localStorage first
   const stored = localStorage.getItem('mnx_public_url');
   if (stored && stored.trim()) {
     return stored.trim().replace(/\/+$/, '');
   }
-  // If not set - prompt user to enter public site URL right now
-  const entered = prompt(
-    '⚠️ Public Site URL set nahi hai!\n\n' +
-    'Apni public gallery ka URL daalo:\n' +
-    '(jahan tumhare visitors jaate hain - login wali site NAHI)\n\n' +
-    'Example: https://pikavika77.github.io/moonlightx'
-  );
-  if (entered && entered.trim().startsWith('http')) {
-    const clean = entered.trim().replace(/\/+$/, '');
-    localStorage.setItem('mnx_public_url', clean);
-    // Also save to settings field if visible
-    const field = document.getElementById('sa-public-url');
-    if (field) field.value = clean;
-    return clean;
-  }
-  // Last resort - return admin base (wrong but better than crash)
-  return getBase();
+  return ''; // Not set — UI will show warning banner
+}
+
+function getAppFilesBase() {
+  const stored = localStorage.getItem('mnx_app_files_url');
+  if (stored && stored.trim()) return stored.trim().replace(/\/+$/, '');
+  // Fallback to public base if set
+  return getPublicBase();
+}
+
+function checkPublicUrlWarning() {
+  const banner = document.getElementById('public-url-banner');
+  if (!banner) return;
+  banner.style.display = getPublicBase() ? 'none' : 'flex';
 }
 
 function getClientSiteUrl(c, base) {
@@ -297,6 +293,7 @@ async function handleRoute(user) {
     document.getElementById('sa-set-email').textContent= user.email;
     saAddLog('login', `✅ Super Admin signed in: ${user.email}`);
     saInitDB();
+    checkPublicUrlWarning();
 
   } else if (route.type === 'client') {
     const username = route.username;
@@ -510,13 +507,23 @@ function saRenderDashLog() {
 // DB
 function saInitDB() {
   // Auto-load public site URL from Firebase settings
-  get(ref(db, 'superAdmin/settings/publicUrl')).then(snap => {
-    if (snap.exists() && snap.val()) {
-      const pubUrl = snap.val().trim().replace(/\/+$/, '');
+  // Load saved URLs from Firebase
+  get(ref(db, 'superAdmin/settings')).then(snap => {
+    if (!snap.exists()) return;
+    const settings = snap.val();
+    if (settings.publicUrl) {
+      const pubUrl = settings.publicUrl.trim().replace(/\/+$/, '');
       localStorage.setItem('mnx_public_url', pubUrl);
       const field = document.getElementById('sa-public-url');
       if (field) field.value = pubUrl;
     }
+    if (settings.appFilesUrl) {
+      const appUrl = settings.appFilesUrl.trim().replace(/\/+$/, '');
+      localStorage.setItem('mnx_app_files_url', appUrl);
+      const field = document.getElementById('sa-app-files-url');
+      if (field) field.value = appUrl;
+    }
+    checkPublicUrlWarning();
   }).catch(() => {});
 
   onValue(ref(db, 'superAdmin/clients'), snap => {
@@ -606,6 +613,7 @@ function saRenderClients() {
       <td style="color:var(--grn);font-weight:700">₹${(c.totalEarning||0).toFixed(0)}</td>
       <td><div class="arow">
         <button class="btn btn-grn btn-xs" data-share="${escapeHTML(c.id)}">📤 Share</button>
+        <button class="btn btn-xs" style="background:#0a1225;color:#7dd3fc;border:1px solid #1a3060" data-dl="${escapeHTML(c.id)}">📦 Site</button>
         <button class="btn btn-g btn-xs" data-edit="${escapeHTML(c.id)}">✏️</button>
         <button class="btn btn-d btn-xs" data-del="${escapeHTML(c.id)}" data-dname="${escapeHTML(c.name||'')}">🗑</button>
       </div></td>
@@ -614,10 +622,193 @@ function saRenderClients() {
   : '<tr><td colspan="7"><div class="empty"><div class="eic">👥</div>No clients</div></td></tr>';
 
   document.querySelectorAll('[data-share]').forEach(btn => btn.addEventListener('click', () => saShowShareModal(btn.dataset.share)));
+  document.querySelectorAll('[data-dl]').forEach(btn    => btn.addEventListener('click', (e) => downloadClientSite(btn.dataset.dl)));
   document.querySelectorAll('[data-edit]').forEach(btn  => btn.addEventListener('click', () => saOpenEdit(btn.dataset.edit)));
   document.querySelectorAll('[data-del]').forEach(btn   => btn.addEventListener('click', () => saDeleteClient(btn.dataset.del, btn.dataset.dname)));
 }
 document.getElementById('sa-q-client')?.addEventListener('input', saRenderClients);
+
+// ── REAL SITE GENERATION ───────────────────────────────────────────────
+async function generateClientSiteHTML(clientId) {
+  const appBase = getAppFilesBase();
+  if (!appBase) throw new Error('App Files URL set nahi hai! Settings → "App Files Base URL" mein daalo.');
+
+  const c = saClients.find(x => x.id === clientId) || {};
+  let profile = {};
+  try {
+    const snap = await get(ref(db, `clients/${clientId}/info/profile`));
+    if (snap.exists()) profile = snap.val();
+  } catch(e) {}
+
+  const id        = c.id || clientId;
+  const name      = c.name || 'Gallery';
+  const bio       = profile.bio       || c.bio       || '';
+  const avatar    = profile.avatar    || c.avatar    || '';
+  const instagram = profile.instagram || c.instagram || '';
+  const telegram  = profile.telegram  || c.telegram  || '';
+
+  const adPopunder  = c.adPopunder  || '';
+  const adBanner728 = c.adBanner728 || '';
+  const adBanner320 = c.adBanner320 || '';
+  const adBox300    = c.adBox300    || '';
+  const adSmart     = c.adSmart     || '';
+
+  // Firebase config (same as real site)
+  const FB = JSON.stringify({
+    apiKey: "AIzaSyACW8aFQmlaoaxNtE55m8Pck6H8BRlfEbs",
+    authDomain: "moon-night-x.firebaseapp.com",
+    databaseURL: "https://moon-night-x-default-rtdb.firebaseio.com",
+    projectId: "moon-night-x",
+    storageBucket: "moon-night-x.firebasestorage.app",
+    messagingSenderId: "779934381788",
+    appId: "1:779934381788:web:1426fa035171015634a619"
+  });
+
+  const esc = v => JSON.stringify(v || '');
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${name.replace(/</g,'&lt;')} — Premium 18+ Gallery</title>
+  <meta name="description" content="${name.replace(/"/g,'&quot;')} – premium curated 18+ adult gallery. Fast, mobile-first platform with HD photography. Adults 18+ only.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#050505">
+  <link rel="stylesheet" href="${appBase}/app.css">
+
+  <!-- Popunder placeholder -->
+  <div id="mlx-popunder-slot"></div>
+
+  <script>
+    /* ── Client hardcoded — no hash routing ── */
+    window.__mlxImgPath    = 'clients/${id}/images';
+    window.__mlxCatPath    = 'clients/${id}/categories';
+    window.__mlxClientId   = ${esc(id)};
+    window.__mlxClientName = ${esc(name)};
+    window.__mlxProfile = {
+      bio:       ${esc(bio)},
+      avatar:    ${esc(avatar)},
+      instagram: ${esc(instagram)},
+      telegram:  ${esc(telegram)},
+      socialLinks: { instagram: ${esc(instagram)}, telegram: ${esc(telegram)} }
+    };
+    window.__mlxAds = {
+      popunder:  ${esc(adPopunder)},
+      banner728: ${esc(adBanner728)},
+      banner320: ${esc(adBanner320)},
+      box300:    ${esc(adBox300)},
+      smart:     ${esc(adSmart)}
+    };
+    document.title = window.__mlxClientName + ' — Premium 18+ Gallery';
+
+    /* Execute scripts injected via innerHTML */
+    function execScriptsIn(el) {
+      el.querySelectorAll('script').forEach(old => {
+        const s = document.createElement('script');
+        if (old.src) { s.src = old.src; s.async = true; }
+        else { s.textContent = old.textContent; }
+        old.parentNode.replaceChild(s, old);
+      });
+    }
+
+    /* Inject popunder immediately */
+    (function() {
+      const code = window.__mlxAds.popunder;
+      if (!code) return;
+      const div = document.getElementById('mlx-popunder-slot');
+      if (div) { div.innerHTML = code; execScriptsIn(div); }
+    })();
+
+    /* Inject banner/box ads after React mounts */
+    (function() {
+      const ads = window.__mlxAds;
+      if (!ads) return;
+      const SLOT_MAP = {
+        'adsterra-top-leaderboard':    ads.banner728 || '',
+        'adsterra-native-incontent':   ads.box300    || '',
+        'adsterra-sidebar-skyscraper': ads.smart     || '',
+        'adsterra-mobile-sticky':      ads.banner320 || '',
+        'adsterra-bottom-footer':      ads.banner728 || ''
+      };
+      const injected = new Set();
+      const total = Object.values(SLOT_MAP).filter(Boolean).length;
+      if (!total) return;
+      const obs = new MutationObserver(() => {
+        Object.entries(SLOT_MAP).forEach(([slotId, code]) => {
+          if (!code || injected.has(slotId)) return;
+          const el = document.getElementById(slotId);
+          if (el) { el.innerHTML = code; el.dataset.injected = 'true'; execScriptsIn(el); injected.add(slotId); }
+        });
+        if (injected.size >= total) obs.disconnect();
+      });
+      obs.observe(document.body, { childList: true, subtree: true });
+      setTimeout(() => obs.disconnect(), 25000);
+    })();
+
+    /* Visit tracking */
+    (async function() {
+      try {
+        const { initializeApp } = await import('https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js');
+        const { getDatabase, ref, get, update } = await import('https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js');
+        const fbApp = initializeApp(${FB}, 'tracker-${id}');
+        const db = getDatabase(fbApp);
+        const today = new Date().toISOString().slice(0, 10);
+        const infoRef = ref(db, 'clients/${id}/info');
+        const snap = await get(infoRef);
+        const cur  = snap.exists() ? snap.val() : {};
+        const upd  = { totalVisits: (cur.totalVisits || 0) + 1 };
+        if (cur.todayKey === today) { upd.todayVisits = (cur.todayVisits || 0) + 1; }
+        else { upd.todayVisits = 1; upd.todayKey = today; }
+        await update(infoRef, upd);
+        await update(ref(db, 'superAdmin/clients/${id}'), upd).catch(() => {});
+      } catch(e) { console.warn('Visit track:', e.message); }
+    })();
+  <\/script>
+</head>
+<body>
+  <div id="root"></div>
+  <script src="${appBase}/app.js"><\/script>
+</body>
+</html>`;
+}
+
+async function downloadClientSite(clientId) {
+  const appBase = getAppFilesBase();
+  if (!appBase) {
+    toast('⚠️ Pehle Settings mein "App Files Base URL" set karo!', 'warn');
+    // Go to settings
+    document.querySelectorAll('.sb-item').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
+    const settingsBtn = document.querySelector('[data-sa-page="settings"]');
+    if (settingsBtn) { settingsBtn.classList.add('active'); document.getElementById('sa-page-settings')?.classList.add('active'); }
+    return;
+  }
+
+  const btn = event?.currentTarget;
+  const origText = btn?.textContent;
+  if (btn) { btn.textContent = '⏳...'; btn.disabled = true; }
+
+  try {
+    const html = await generateClientSiteHTML(clientId);
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href     = url;
+    const c    = saClients.find(x => x.id === clientId);
+    a.download = (c?.username || clientId) + '-site.html';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast(`✅ "${c?.name || clientId}" ka site file download ho gaya! GitHub Pages ya kisi bhi hosting pe deploy karo.`);
+    saAddLog('edit', `Downloaded site package for "${c?.name}" (@${c?.username})`);
+  } catch(e) {
+    toast('❌ ' + e.message, 'err');
+  } finally {
+    if (btn) { btn.textContent = origText; btn.disabled = false; }
+  }
+}
 
 // SHARE MODAL
 function saShowShareModal(clientId) {
@@ -643,6 +834,17 @@ function saShowShareModal(clientId) {
     setTimeout(() => document.getElementById('sm-copy-site').textContent = '📋 Copy', 2000);
   };
   document.getElementById('sm-open-site').onclick  = () => window.open(siteUrl, '_blank');
+
+  // Download site button
+  const dlBtn = document.getElementById('sm-download-site');
+  if (dlBtn) {
+    dlBtn.onclick = () => downloadClientSite(clientId);
+    dlBtn.style.display = getAppFilesBase() ? '' : 'none';
+  }
+  // Public URL warning in share modal
+  const smWarn = document.getElementById('sm-public-warn');
+  if (smWarn) smWarn.style.display = getPublicBase() ? 'none' : 'flex';
+
   document.getElementById('sm-copy-both').onclick  = () => {
     const msg = `🌙 Moon Light X — Aapke Links:
 
@@ -964,12 +1166,17 @@ document.getElementById('sa-btn-earn').addEventListener('click', async () => {
 function saLoadSettings() {
   const base       = getBase();
   const publicBase = getPublicBase();
+  const appBase    = getAppFilesBase();
   document.getElementById('sa-base-url').value   = base;
   if (document.getElementById('sa-public-url')) {
     document.getElementById('sa-public-url').value = publicBase !== base ? publicBase : '';
   }
+  if (document.getElementById('sa-app-files-url')) {
+    document.getElementById('sa-app-files-url').value = appBase !== publicBase ? appBase : '';
+  }
   document.getElementById('sa-url-preview').textContent  = base + '/#/admin/username';
-  document.getElementById('sa-site-preview').textContent = publicBase + '/#/username';
+  document.getElementById('sa-site-preview').textContent = (publicBase||'PUBLIC_URL_NOT_SET') + '/#/username';
+  checkPublicUrlWarning();
 }
 document.getElementById('sa-base-url').addEventListener('input', () => {
   let v = document.getElementById('sa-base-url').value.trim().replace(/\/index\.(html?|php)$/i, '').replace(/\/+$/, '');
@@ -982,17 +1189,33 @@ document.getElementById('sa-save-base').addEventListener('click', () => {
   if (!url) url = getDefaultBase();
   localStorage.setItem('mnx_base_url', url);
   document.getElementById('sa-base-url').value = url;
-  // Save public site URL to localStorage AND Firebase
+
+  // Save public site URL
   const pubUrl = (document.getElementById('sa-public-url')?.value||'').trim().replace(/\/index\.(html?|php)$/i,'').replace(/\/+$/,'');
   if (pubUrl) {
     localStorage.setItem('mnx_public_url', pubUrl);
     set(ref(db,'superAdmin/settings/publicUrl'), pubUrl).catch(console.warn);
     set(ref(db,'superAdmin/settings/adminUrl'), url).catch(console.warn);
-    toast('✅ URLs saved! Ab sahi public link generate hoga.');
-  } else {
-    toast('⚠️ Public Site URL zaroori hai — Settings mein daalo!','warn');
   }
-  saAddLog('edit','URLs — Admin: '+url+' | Public: '+(pubUrl||'NOT SET'));
+
+  // Save app files URL
+  const appUrl = (document.getElementById('sa-app-files-url')?.value||'').trim().replace(/\/+$/,'');
+  if (appUrl) {
+    localStorage.setItem('mnx_app_files_url', appUrl);
+    set(ref(db,'superAdmin/settings/appFilesUrl'), appUrl).catch(console.warn);
+  } else if (pubUrl) {
+    // Use public URL as fallback for app files
+    localStorage.setItem('mnx_app_files_url', pubUrl);
+  }
+
+  checkPublicUrlWarning();
+
+  if (pubUrl) {
+    toast('✅ Saare URLs save ho gaye! Ab site generate ho sakti hai.');
+  } else {
+    toast('⚠️ Public Site URL zaroori hai — bina iske real site URL galat banega!','warn');
+  }
+  saAddLog('edit','URLs — Admin: '+url+' | Public: '+(pubUrl||'NOT SET')+' | App: '+(appUrl||'=Public'));
 });
 
 // ACTIVITY CONTROLS

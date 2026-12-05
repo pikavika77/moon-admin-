@@ -815,12 +815,15 @@ function saShowShareModal(clientId) {
   const c    = saClients.find(x => x.id === clientId); if(!c) return;
   const base       = getBase();
   const publicBase = getPublicBase();
-  const adminUrl   = `${base}/#/admin/${c.username}`;
-  const siteUrl    = `${publicBase}/#/${c.username}`;
+  const adminUrl      = `${base}/#/admin/${c.username}`;
+  const siteUrl       = `${publicBase}/#/${c.username}`;
+  const adsterraUrl   = `https://${c.username}.moonlightx.qd.je/`;
 
   document.getElementById('sm-name').textContent       = c.name;
   document.getElementById('sm-admin-url').textContent  = adminUrl;
   document.getElementById('sm-site-url').textContent   = siteUrl;
+  const smAdsterraEl = document.getElementById('sm-adsterra-url');
+  if (smAdsterraEl) smAdsterraEl.textContent = adsterraUrl;
 
   document.getElementById('sm-copy-admin').onclick = () => {
     navigator.clipboard.writeText(adminUrl);
@@ -834,6 +837,16 @@ function saShowShareModal(clientId) {
     setTimeout(() => document.getElementById('sm-copy-site').textContent = '📋 Copy', 2000);
   };
   document.getElementById('sm-open-site').onclick  = () => window.open(siteUrl, '_blank');
+  const copyAdsterraBtn = document.getElementById('sm-copy-adsterra');
+  if (copyAdsterraBtn) {
+    copyAdsterraBtn.onclick = () => {
+      navigator.clipboard.writeText(adsterraUrl);
+      copyAdsterraBtn.textContent = '✅ Copied!';
+      setTimeout(() => copyAdsterraBtn.textContent = '📋 Copy', 2000);
+    };
+  }
+  const openAdsterraBtn = document.getElementById('sm-open-adsterra');
+  if (openAdsterraBtn) openAdsterraBtn.onclick = () => window.open(adsterraUrl, '_blank');
 
   // Download site button
   const dlBtn = document.getElementById('sm-download-site');
@@ -850,7 +863,7 @@ function saShowShareModal(clientId) {
 
 📌 Ye links sirf aapke liye hain.
 
-Hi! Ye rahe aapke Moon Light X ke 2 links:\n\n⚙️ Admin Panel (images manage karo):\n${adminUrl}\n\n🌐 Public Gallery (visitors dekhenge):\n${siteUrl}\n\nAdmin panel pe apni Gmail (${c.googleEmail}) se login karo.`;
+Hi! Ye rahe aapke Moon Light X ke links:\n\n⚙️ Admin Panel (images manage karo):\n${adminUrl}\n\n🌐 Real Site URL (visitors dekhenge):\n${siteUrl}\n\n🎯 Adsterra Approval URL (Adsterra mein submit karo):\n${adsterraUrl}\n\nAdmin panel pe apni Gmail (${c.googleEmail}) se login karo.`;
     navigator.clipboard.writeText(msg);
     document.getElementById('sm-copy-both').textContent = '✅ Copied!';
     setTimeout(() => document.getElementById('sm-copy-both').textContent = '📋 Copy Both Links', 2000);

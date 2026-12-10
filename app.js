@@ -1022,16 +1022,13 @@ document.getElementById('sa-cm-save').addEventListener('click', async () => {
         box300:    data.adBox300,
         smart:     data.adSmart
       }), 6000, 'Ads sync');
-      await withTimeout(update(ref(db, 'clients/' + username), {
-        clientId:    id,
-        name:        data.name,
-        username:    data.username,
-        status:      data.status,
-        adPopunder:  data.adPopunder,
-        adBanner728: data.adBanner728,
-        adBanner320: data.adBanner320,
-        adBox300:    data.adBox300,
-        adSmart:     data.adSmart
+      /* Public alias: visitors sirf info/profile/ads/hero padh sakte hain (Firebase Rules),
+         isliye username -> clientId mapping yahin rakhte hain */
+      await withTimeout(update(ref(db, 'clients/' + username + '/info/profile'), {
+        clientId: id,
+        name:     data.name,
+        username: data.username,
+        status:   data.status
       }), 6000, 'Public link sync');
     } catch (pubErr) {
       console.error('Public sync failed:', pubErr);
@@ -1041,7 +1038,7 @@ document.getElementById('sa-cm-save').addEventListener('click', async () => {
     console.log('✅ Client saved successfully');
     if (pubSyncErr) {
       let pm = pubSyncErr.message || 'unknown error';
-      if (pubSyncErr.code === 'PERMISSION_DENIED' || /permission/i.test(pm)) pm = 'Firebase Rules: clients/' + username + ' pe write allowed nahi';
+      if (pubSyncErr.code === 'PERMISSION_DENIED' || /permission/i.test(pm)) pm = 'Firebase Rules: clients/' + username + '/info pe write allowed nahi';
       toast('⚠️ Client save hua, lekin site pe ads sync FAIL: ' + pm, 'err');
     } else {
       toast('✅ Client "' + name + '" ' + (saEditId ? 'updated' : 'created') + '!');
@@ -1079,7 +1076,7 @@ async function saDeleteClient(id, name) {
     await remove(ref(db, `superAdmin/clients/${id}`));
     try { await remove(ref(db, `clients/${id}/info`)); } catch(e){}
     if (delCl && delCl.username) {
-      try { await update(ref(db, 'clients/' + delCl.username), { status: 'deleted' }); } catch(e){}
+      try { await update(ref(db, 'clients/' + delCl.username + '/info/profile'), { status: 'deleted' }); } catch(e){}
     }
     saAddLog('del', `Deleted client: "${name}"`);
     toast('🗑️ Client deleted');

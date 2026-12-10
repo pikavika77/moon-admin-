@@ -1,553 +1,684 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
-<title>Moon Light X — Admin Panel</title>
-<link rel="stylesheet" href="app.css"/>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Moon Light X — Premium 18+ Adult Gallery</title>
+  <link rel="icon" type="image/png" href="https://moonlightx.qd.je/favicon.png">
+  <meta name="description" content="Moon Light X – premium curated 18+ adult gallery. Fast, mobile-first platform with HD photography. Adults 18+ only.">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="canonical" href="https://moonlightx.qd.je/">
+  <meta property="og:title" content="Moon Light X – Premium 18+ Adult Gallery">
+  <meta property="og:url" content="https://moonlightx.qd.je/">
+  <meta property="og:type" content="website">
+  <meta name="theme-color" content="#050505">
+  <link rel="preload" href="./app.js" as="script">
+  <link rel="stylesheet" href="./app.css">
+  <style>
+    /* Hide Adsterra placeholder labels */
+    [class*="adsterra-placeholder"],
+    [class*="ad-placeholder"],
+    [class*="advertisement-label"] {
+      display: none !important;
+    }
+
+
+
+    /* Target the specific label structure React renders */
+    .adsterra-top-leaderboard > div:first-child:not(iframe):not(script),
+    .adsterra-native-incontent > div:first-child:not(iframe):not(script),
+    .adsterra-mobile-sticky > div:first-child:not(iframe):not(script),
+    .adsterra-bottom-footer > div:first-child:not(iframe):not(script) {
+      display: none !important;
+    }
+
+    /* Hide any div that only contains placeholder text */
+    #adsterra-top-leaderboard > div:not(:has(iframe)):not(:has(ins)),
+    #adsterra-native-incontent > div:not(:has(iframe)):not(:has(ins)),
+    #adsterra-sidebar-skyscraper > div:not(:has(iframe)):not(:has(ins)),
+    #adsterra-mobile-sticky > div:not(:has(iframe)):not(:has(ins)),
+    #adsterra-bottom-footer > div:not(:has(iframe)):not(:has(ins)) {
+      display: none !important;
+    }
+
+    /* Ensure no text or header elements above ads are displayed */
+    [class*="ADVERTISEMENT"],
+    div:has(> button[title*="Adsterra"]) {
+      display: none !important;
+    }
+  </style>
+  <!-- STEP 1: Globals synchronously set BEFORE app.js loads + Immediate fast data prefetch -->
+  <script>
+    (function() {
+      function getUsernameFromSubdomain() {
+        var host = (window.location.hostname || '').toLowerCase();
+        var parts = host.split('.');
+        if (parts.length >= 3) {
+          var sub = parts[0];
+          if (sub && sub !== 'www' && sub !== 'admin' && sub !== 'super' && sub !== 'gallery' && sub !== 'moonlightx') {
+            return sub;
+          }
+        }
+        return null;
+      }
+
+      function getUsernameFromPath() {
+        var path = (window.location.pathname || '').replace(/^\/+|\/+$/g, '');
+        var parts = path.split('/').filter(Boolean);
+        if (!parts.length || parts[0] === 'admin' || parts[0] === 'super' || parts[0] === 'gallery') return null;
+        return parts[0];
+      }
+
+      function getUsernameFromHash() {
+        var hash = (window.location.hash || '').replace(/^#\/?/, '');
+        var parts = hash.split('/').filter(Boolean);
+        if (!parts.length || parts[0] === 'admin' || parts[0] === 'super' || parts[0] === 'gallery') return null;
+        return parts[0];
+      }
+
+      function getClientUsername() {
+        return getUsernameFromSubdomain() || getUsernameFromPath() || getUsernameFromHash();
+      }
+
+      var hash = window.location.hash || '';
+      var hashParts = hash.split('/');
+      var directImgId = hashParts[2] || '';
+      if (directImgId) {
+        window.__mlxDirectImageId = directImgId;
+      }
+
+      var username = getClientUsername();
+      if (username) {
+        var cachedCid = null;
+        try { cachedCid = localStorage.getItem('mnx_client_id_' + username); } catch(e){}
+        var cid = cachedCid || username;
+        window.__mlxImgPath    = 'clients/' + cid + '/images';
+        window.__mlxCatPath    = 'clients/' + cid + '/categories';
+        window.__mlxClientId   = cid;
+        window.__mlxClientName = username;
+      } else {
+        window.__mlxImgPath    = 'globalSite/images';
+        window.__mlxCatPath    = 'globalSite/categories';
+        window.__mlxClientId   = 'global';
+        window.__mlxClientName = 'Moon Light X';
+      }
+
+      // Load cached ads, profile & hero synchronously if present
+      try {
+        var savedAds = localStorage.getItem('mnx_ads_' + window.__mlxClientId);
+        if (savedAds) window.__mlxAds = JSON.parse(savedAds);
+        var savedProf = localStorage.getItem('mnx_prof_' + window.__mlxClientId);
+        if (savedProf) window.__mlxProfile = JSON.parse(savedProf);
+        var savedHero = localStorage.getItem('mnx_hero_' + window.__mlxClientId);
+        if (savedHero) window.__mlxHero = JSON.parse(savedHero);
+      } catch(e){}
+
+      if (!window.__mlxProfile) {
+        window.__mlxProfile = {
+          bio: '',
+          avatar: '',
+          instagram: '',
+          telegram: '',
+          socialLinks: { instagram: '', telegram: '' }
+        };
+      }
+
+      if (!window.__mlxAds) {
+        window.__mlxAds = {
+          popunder:  '',
+          banner728: '',
+          banner320: '',
+          box300:    '',
+          smart:     ''
+        };
+      }
+
+      window.__mlxDemoMode    = false;
+      window.__mlxUseDemoData = false;
+      window.__mlxSampleData  = [];
+      window.__mlxFakeData    = false;
+      window.__mlxDataReady   = false;
+
+      // Fast background prefetch to RTDB REST API so localStorage has data ready before/when app.js mounts
+      try {
+        var imgKey = 'mnx_img_' + window.__mlxClientId;
+        var tsKey  = 'mnx_ts_'  + window.__mlxClientId;
+        var catKey = 'mnx_cat_' + window.__mlxClientId;
+        var ctsKey = 'mnx_cts_' + window.__mlxClientId;
+
+        var cachedTs = localStorage.getItem(tsKey);
+        if (!cachedTs || (Date.now() - Number(cachedTs)) > 180000) {
+          fetch('https://moon-night-x-default-rtdb.firebaseio.com/' + window.__mlxImgPath + '.json')
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+              if (data && typeof data === 'object') {
+                var arr = Array.isArray(data) ? data.filter(Boolean) : Object.values(data).filter(Boolean);
+                if (arr.length > 0) {
+                  localStorage.setItem(imgKey, JSON.stringify(arr));
+                  localStorage.setItem(tsKey, String(Date.now()));
+                }
+              }
+            }).catch(function(){});
+
+          fetch('https://moon-night-x-default-rtdb.firebaseio.com/' + window.__mlxCatPath + '.json')
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+              if (data && typeof data === 'object') {
+                var arr = Array.isArray(data) ? data.filter(Boolean) : Object.values(data).filter(Boolean);
+                if (arr.length > 0) {
+                  localStorage.setItem(catKey, JSON.stringify(arr));
+                  localStorage.setItem(ctsKey, String(Date.now()));
+                }
+              }
+            }).catch(function(){});
+        }
+      } catch(e){}
+    })();
+  </script>
+  <style>
+    /* Hide Netlify Badge */
+    [data-netlify-badge],a[href*="netlify.com"][target="_blank"],
+    .netlify-badge,iframe[src*="netlify"]{
+      display:none!important;opacity:0!important;visibility:hidden!important;
+    }
+  </style>
+  <script>
+    (function(){
+      function r(){
+        document.querySelectorAll('[data-netlify-badge],a[href*="netlify.com"],iframe[src*="netlify"],.netlify-badge').forEach(function(e){e.remove();});
+      }
+      document.addEventListener('DOMContentLoaded',r);
+      window.addEventListener('load',r);
+      setTimeout(r,500);setTimeout(r,2000);
+      new MutationObserver(r).observe(document.documentElement,{childList:true,subtree:true});
+    })();
+  </script>
 </head>
 <body>
-
-<!-- ══ LOGIN VIEW ════════════════════════════════════════════════════════ -->
-<div id="view-login" style="display:flex">
-  <div class="lbox" id="login-box">
-    <div class="llogo" id="l-logo">Moon <span>Light X</span></div>
-    <p class="lsub" id="l-sub">Loading...</p>
-    <div class="lbadge owner" id="l-badge">ADMIN</div>
-    <div class="linfo" id="l-info">Sign in with Google to continue</div>
-    <button class="gbtn" id="g-btn">
-      <svg width="20" height="20" viewBox="0 0 48 48">
-        <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.08 17.74 9.5 24 9.5z"/>
-        <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
-        <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
-        <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.18 1.48-4.97 2.31-8.16 2.31-6.26 0-11.57-3.59-13.46-8.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
-      </svg>
-      Continue with Google
-    </button>
-    <div class="lerr" id="l-err"></div>
-  </div>
-</div>
-
-<!-- ══ SUPER ADMIN VIEW ══════════════════════════════════════════════════ -->
-<div id="view-super" style="display:none">
-  <div class="topbar">
-    <div class="tlogo">Moon <span>Light X</span><span class="tbadge owner">SUPER ADMIN</span></div>
-    <div class="tright">
-      <span class="sdot live" id="sa-db-st">Connecting</span>
-      <button class="btn btn-r btn-sm" id="sa-btn-add">+ Add Client</button>
-      <button class="btn btn-g btn-sm" id="sa-btn-logout">Logout</button>
-    </div>
-  </div>
-
-  <!-- ⚠️ Public URL Warning Banner -->
-  <div id="public-url-banner" style="display:none;align-items:center;gap:12px;background:#2d1700;border-bottom:1px solid #f59e0b;padding:10px 20px;font-size:12px;color:#fcd34d;flex-wrap:wrap">
-    <span style="font-size:16px">⚠️</span>
-    <span style="flex:1"><strong>Public Site URL set nahi hai!</strong> Clients ke liye sahi real site URL generate nahi hogi. Settings mein jaake set karo.</span>
-    <button onclick="document.querySelectorAll('.sb-item').forEach(e=>e.classList.remove('on'));document.querySelector('[data-sa-page=settings]').classList.add('on');document.querySelectorAll('.page').forEach(e=>e.classList.remove('active'));document.getElementById('sa-page-settings').classList.add('active');"
-      style="background:#f59e0b;color:#000;border:none;border-radius:6px;padding:5px 12px;font-size:11px;font-weight:700;cursor:pointer">⚙️ Settings Kholein</button>
-  </div>
-
-  <div class="bwrap">
-    <aside class="sb super-nav">
-      <div class="sb-sec">Main</div>
-      <div class="sb-item on" data-sa-page="dashboard"><span class="ic">📊</span>Dashboard</div>
-      <div class="sb-item" data-sa-page="clients"><span class="ic">👥</span>Clients<span class="sbn" id="sa-nb-clients">0</span></div>
-      <div class="sb-sec">Finance</div>
-      <div class="sb-item" data-sa-page="revenue"><span class="ic">💰</span>Revenue</div>
-      <div class="sb-item" data-sa-page="traffic"><span class="ic">📈</span>Traffic</div>
-      <div class="sb-sec">System</div>
-      <div class="sb-item" data-sa-page="activity"><span class="ic">📋</span>Activity<span class="sbn" id="sa-nb-log">0</span></div>
-      <div class="sb-item" data-sa-page="settings"><span class="ic">⚙️</span>Settings</div>
-      <div class="sb-foot">
-        <div class="sb-user"><strong id="sa-email">—</strong>Super Admin</div>
-        <button class="btn btn-g btn-sm" id="sa-btn-logout2" style="width:100%;justify-content:center">Sign Out</button>
-      </div>
-    </aside>
-    <div class="main" id="sa-main">
-
-      <!-- DASHBOARD -->
-      <div class="page on" id="sa-page-dashboard">
-        <div class="phdr"><div class="ptitle">📊 Dashboard</div></div>
-        <div class="sgrid">
-          <div class="scard r"><div class="slbl">Total Clients</div><div class="sval" id="sa-d-clients">—</div><div class="ssub">Active platforms</div></div>
-          <div class="scard g"><div class="slbl">Platform Revenue</div><div class="sval" id="sa-d-rev">₹0</div><div class="ssub">All time</div></div>
-          <div class="scard b"><div class="slbl">My Earnings</div><div class="sval" id="sa-d-mine">₹0</div><div class="ssub">After client share</div></div>
-          <div class="scard y"><div class="slbl">Total Traffic</div><div class="sval" id="sa-d-traffic">0</div><div class="ssub">All clients</div></div>
-          <div class="scard p"><div class="slbl">Active Sites</div><div class="sval" id="sa-d-active">—</div><div class="ssub">Running sites</div></div>
-          <div class="scard r"><div class="slbl">Today Visits</div><div class="sval" id="sa-d-today">0</div><div class="ssub">Live</div></div>
+  <div id="mlx-popunder-slot"></div>
+  <div id="root">
+    <!-- Instant Dark Skeleton UI (zero black screen, zero layout shift) -->
+    <div style="min-height:100vh;background:#050505;color:#fff;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;">
+      <!-- Header Skeleton -->
+      <header style="border-bottom:1px solid #222;background:#050505;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;max-width:1280px;margin:0 auto;height:60px;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div style="width:32px;height:32px;background:#E02424;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:900;color:#fff;font-size:16px;">X</div>
+          <span style="font-weight:900;font-size:18px;letter-spacing:-0.5px;color:#fff;">MOON LIGHT <span style="color:#E02424">X</span></span>
+          <span style="background:rgba(224,36,36,0.1);color:#E02424;border:1px solid rgba(224,36,36,0.3);font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px;">18+</span>
         </div>
-        <div class="card">
-          <div class="chdr"><div class="ctitle">💰 Revenue per Client</div></div>
-          <div class="cbody"><div class="barchart" id="sa-rev-chart"></div></div>
+        <div style="width:140px;height:32px;background:#111;border:1px solid #222;border-radius:9999px;"></div>
+      </header>
+
+      <!-- Content Container Skeleton -->
+      <div style="max-width:1280px;margin:0 auto;padding:24px 16px;display:flex;flex-direction:column;gap:24px;">
+        <!-- Hero Banner Skeleton -->
+        <div style="border-radius:16px;border:1px solid #222;background:#111;padding:24px;min-height:160px;display:flex;flex-direction:column;justify-content:center;gap:12px;">
+          <div style="width:140px;height:20px;background:#222;border-radius:9999px;"></div>
+          <div style="width:50%;height:28px;background:#222;border-radius:8px;"></div>
+          <div style="width:35%;height:14px;background:#1a1a1a;border-radius:6px;"></div>
         </div>
-        <div class="card">
-          <div class="chdr"><div class="ctitle">👥 Clients Overview</div><button class="btn btn-g btn-sm" data-sa-goto="clients">View All →</button></div>
-          <div class="twrap"><table>
-            <thead><tr><th>Client</th><th>Username / Links</th><th>Status</th><th>Traffic</th><th>Revenue</th><th>Share</th></tr></thead>
-            <tbody id="sa-dash-clients"></tbody>
-          </table></div>
+
+        <!-- Categories Skeleton -->
+        <div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;">
+          <div style="width:80px;height:32px;background:#E02424;border-radius:9999px;flex-shrink:0;"></div>
+          <div style="width:100px;height:32px;background:#111;border:1px solid #222;border-radius:9999px;flex-shrink:0;"></div>
+          <div style="width:90px;height:32px;background:#111;border:1px solid #222;border-radius:9999px;flex-shrink:0;"></div>
+          <div style="width:110px;height:32px;background:#111;border:1px solid #222;border-radius:9999px;flex-shrink:0;"></div>
         </div>
-        <div class="card">
-          <div class="chdr"><div class="ctitle">🕒 Recent Activity</div><button class="btn btn-g btn-sm" data-sa-goto="activity">View All →</button></div>
-          <div id="sa-dash-log"></div>
+
+        <!-- Grid Cards Skeleton -->
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:16px;">
+          <div style="aspect-ratio:3/4;background:#111;border:1px solid #222;border-radius:12px;"></div>
+          <div style="aspect-ratio:3/4;background:#111;border:1px solid #222;border-radius:12px;"></div>
+          <div style="aspect-ratio:3/4;background:#111;border:1px solid #222;border-radius:12px;"></div>
+          <div style="aspect-ratio:3/4;background:#111;border:1px solid #222;border-radius:12px;"></div>
+          <div style="aspect-ratio:3/4;background:#111;border:1px solid #222;border-radius:12px;"></div>
+          <div style="aspect-ratio:3/4;background:#111;border:1px solid #222;border-radius:12px;"></div>
         </div>
       </div>
-
-      <!-- CLIENTS -->
-      <div class="page" id="sa-page-clients">
-        <div class="phdr">
-          <div class="ptitle">👥 Client Manager</div>
-          <button class="btn btn-r btn-sm" id="sa-btn-add2">+ Add New Client</button>
-        </div>
-        <div class="card">
-          <div class="chdr">
-            <div class="ctitle">All Clients</div>
-            <input type="search" id="sa-q-client" placeholder="🔍 Search..." style="padding:7px 12px;background:var(--bg);border:1px solid var(--br);border-radius:10px;color:var(--tx);font-size:12px;outline:none;width:180px"/>
-          </div>
-          <div class="twrap"><table>
-            <thead><tr><th>Name</th><th>Username / URLs</th><th>Email</th><th>Status</th><th>Share%</th><th>Revenue</th><th>Actions</th></tr></thead>
-            <tbody id="sa-clients-tbody"></tbody>
-          </table></div>
-          <div class="tfoot" id="sa-clients-foot"></div>
-        </div>
-      </div>
-
-      <!-- REVENUE -->
-      <div class="page" id="sa-page-revenue">
-        <div class="phdr"><div class="ptitle">💰 Revenue Control</div></div>
-        <div class="sgrid">
-          <div class="scard g"><div class="slbl">Total Revenue</div><div class="sval" id="sa-r-total">₹0</div></div>
-          <div class="scard b"><div class="slbl">My Net</div><div class="sval" id="sa-r-mine">₹0</div></div>
-          <div class="scard r"><div class="slbl">Client Payouts</div><div class="sval" id="sa-r-payout">₹0</div></div>
-        </div>
-        <div class="card">
-          <div class="chdr"><div class="ctitle">💸 Per Client Revenue</div></div>
-          <div class="twrap"><table>
-            <thead><tr><th>Client</th><th>Total</th><th>Share %</th><th>Client Gets</th><th>You Keep</th><th>Actions</th></tr></thead>
-            <tbody id="sa-rev-tbody"></tbody>
-          </table></div>
-        </div>
-      </div>
-
-      <!-- TRAFFIC -->
-      <div class="page" id="sa-page-traffic">
-        <div class="phdr"><div class="ptitle">📈 Traffic Monitor</div></div>
-        <div class="sgrid">
-          <div class="scard b"><div class="slbl">Total Visits</div><div class="sval" id="sa-t-total">0</div></div>
-          <div class="scard g"><div class="slbl">Today</div><div class="sval" id="sa-t-today">0</div></div>
-          <div class="scard y"><div class="slbl">Total Views</div><div class="sval" id="sa-t-views">0</div></div>
-        </div>
-        <div class="card">
-          <div class="chdr"><div class="ctitle">Traffic per Client</div></div>
-          <div class="twrap"><table>
-            <thead><tr><th>Client</th><th>Site URL</th><th>Today</th><th>Total Visits</th><th>Views</th><th>Status</th></tr></thead>
-            <tbody id="sa-traffic-tbody"></tbody>
-          </table></div>
-        </div>
-      </div>
-
-      <!-- ACTIVITY -->
-      <div class="page" id="sa-page-activity">
-        <div class="phdr">
-          <div class="ptitle">📋 Activity Log</div>
-          <div style="display:flex;gap:8px">
-            <select id="sa-log-filter" style="padding:7px 12px;background:var(--bg);border:1px solid var(--br);border-radius:10px;color:var(--tx);font-size:12px;outline:none">
-              <option value="">All</option><option value="add">Add</option><option value="edit">Edit</option><option value="del">Delete</option><option value="login">Login</option>
-            </select>
-            <button class="btn btn-d btn-sm" id="sa-btn-clr-log">🗑 Clear</button>
-          </div>
-        </div>
-        <div class="card"><div id="sa-log-list" style="display:flex;flex-direction:column"></div></div>
-      </div>
-
-      <!-- SETTINGS -->
-      <div class="page" id="sa-page-settings">
-        <div class="phdr"><div class="ptitle">⚙️ Settings</div></div>
-        <div class="card">
-          <div class="chdr"><div class="ctitle">🌐 Platform Base URL</div></div>
-          <div class="cbody">
-            <div style="font-size:12px;color:var(--mu);margin-bottom:14px;line-height:1.8">
-              Ye woh domain hai jahan ye file host hai. Client URLs isi se banenge.<br>
-              <strong style="color:var(--tx)">Jaise:</strong> <code style="background:var(--s2);padding:2px 6px;border-radius:4px;font-size:11px">https://moonlightx.qd.je</code>
-            </div>
-            <div style="display:grid;gap:12px">
-              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
-                <div style="flex:1;min-width:200px">
-                  <div style="font-size:10px;font-weight:700;color:var(--mu);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">⚙️ Admin Panel Base URL</div>
-                  <div style="font-size:10px;color:var(--mu);margin-bottom:5px">Jahan admin panel host hai (ye URL)</div>
-                  <input id="sa-base-url" type="url" placeholder="https://pikavika77.github.io/moon-admin-"
-                    style="width:100%;padding:10px 14px;background:var(--bg);border:1px solid var(--br);border-radius:10px;color:var(--tx);font-size:13px;outline:none;box-sizing:border-box"/>
-                </div>
-              </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
-                <div style="flex:1;min-width:200px">
-                  <div style="font-size:10px;font-weight:700;color:var(--mu);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">🌐 Public Site Base URL</div>
-                  <div style="font-size:10px;color:var(--mu);margin-bottom:5px">Jahan public gallery host hai (alag repo/domain)</div>
-                  <input id="sa-public-url" type="url" placeholder="https://pikavika77.github.io/moonlightx"
-                    style="width:100%;padding:10px 14px;background:var(--bg);border:1px solid var(--br);border-radius:10px;color:var(--tx);font-size:13px;outline:none;box-sizing:border-box"/>
-                </div>
-              </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
-                <div style="flex:1;min-width:200px">
-                  <div style="font-size:10px;font-weight:700;color:#7dd3fc;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">📦 App Files Base URL</div>
-                  <div style="font-size:10px;color:var(--mu);margin-bottom:5px">Jahan app.js aur app.css host hain — generated sites yahan se load karengi (khali chodo agar Public URL se same hai)</div>
-                  <input id="sa-app-files-url" type="url" placeholder="https://moonlightx.qd.je (ya Public URL)"
-                    style="width:100%;padding:10px 14px;background:var(--bg);border:1px solid #1a3060;border-radius:10px;color:var(--tx);font-size:13px;outline:none;box-sizing:border-box"/>
-                </div>
-              </div>
-              <button class="btn btn-r" id="sa-save-base" style="align-self:flex-start">💾 Save All URLs</button>
-            </div>
-            <div style="margin-top:12px;padding:12px 14px;background:var(--bg);border:1px solid var(--br);border-radius:10px;font-size:11px;font-family:monospace;color:var(--mu)">
-              Preview Admin URL: <span id="sa-url-preview" style="color:var(--grn)">—</span><br>
-              Preview Site URL&nbsp;: <span id="sa-site-preview" style="color:var(--blu)">—</span>
-            </div>
-          </div>
-        </div>
-        <div class="card">
-          <div class="chdr"><div class="ctitle">➕ Add Earning Manually</div></div>
-          <div class="cbody">
-            <div class="fgrid">
-              <div class="fg"><label>Select Client</label><select id="sa-earn-client"><option value="">Choose...</option></select></div>
-              <div class="fg"><label>Amount (₹)</label><input type="number" id="sa-earn-amount" placeholder="500"/></div>
-              <div class="fg"><label>Note</label><input id="sa-earn-note" placeholder="Adsterra earnings Oct"/></div>
-              <div class="fg" style="justify-content:flex-end;padding-top:18px"><button class="btn btn-grn" id="sa-btn-earn">+ Add Earning</button></div>
-            </div>
-          </div>
-        </div>
-        <div class="card">
-          <div class="chdr"><div class="ctitle">🔐 Account</div></div>
-          <div class="cbody" style="font-size:12px;color:var(--mu);line-height:2">
-            <strong style="color:var(--tx)">Signed in:</strong> <span id="sa-set-email" style="color:var(--grn)">—</span><br>
-            <strong style="color:var(--tx)">Firebase:</strong> moon-night-x-default-rtdb.firebaseio.com
-          </div>
-        </div>
-      </div>
-
     </div>
   </div>
-</div>
 
-<!-- ══ CLIENT ADMIN VIEW ═════════════════════════════════════════════════ -->
-<div id="view-client" style="display:none">
-  <div class="topbar">
-    <div class="tlogo-client"><span id="cl-site-name">My Gallery</span><span class="tbadge client">CLIENT ADMIN</span></div>
-    <div class="tright">
-      <span class="sdot live" id="cl-db-st">Connecting</span>
-      <button class="btn btn-b btn-sm" id="cl-btn-add-img">+ Add Image</button>
-      <button class="btn btn-g btn-sm" id="cl-btn-logout">Logout</button>
-    </div>
-  </div>
-  <div class="bwrap">
-    <aside class="sb client-nav">
-      <div class="sb-sec">My Panel</div>
-      <div class="sb-item on" data-cl-page="dashboard"><span class="ic">📊</span>Dashboard</div>
-      <div class="sb-item" data-cl-page="images"><span class="ic">🖼️</span>Images<span class="sbn" id="cl-nb-img">0</span></div>
-      <div class="sb-item" data-cl-page="categories"><span class="ic">📂</span>Categories<span class="sbn" id="cl-nb-cat">0</span></div>
-      <div class="sb-item" data-cl-page="earning"><span class="ic">💰</span>My Earning</div>
-      <div class="sb-item" data-cl-page="profile"><span class="ic">✏️</span>My Profile</div>
-      <div class="sb-foot">
-        <div class="sb-user"><strong id="cl-email">—</strong>Client Admin</div>
-        <button class="btn btn-g btn-sm" id="cl-btn-logout2" style="width:100%;justify-content:center">Sign Out</button>
+  <!-- STEP 3: Firebase async — live ads, profile updates, client resolution & visit tracking -->
+  <script type="module">
+    import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+    import { getDatabase, ref, get, update, set }   from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
+
+    const FB = {
+      apiKey:            "AIzaSyACW8aFQmlaoaxNtE55m8Pck6H8BRlfEbs",
+      authDomain:        "moon-night-x.firebaseapp.com",
+      databaseURL:       "https://moon-night-x-default-rtdb.firebaseio.com",
+      projectId:         "moon-night-x",
+      storageBucket:     "moon-night-x.firebasestorage.app",
+      messagingSenderId: "779934381788",
+      appId:             "1:779934381788:web:1426fa035171015634a619"
+    };
+
+    const fbApp = getApps().length ? getApp() : initializeApp(FB);
+    const db    = getDatabase(fbApp);
+
+    /* ── Parse username from subdomain, path or hash ── */
+    function getUsernameFromSubdomain() {
+      const host = (window.location.hostname || '').toLowerCase();
+      const parts = host.split('.');
+      if (parts.length >= 3) {
+        const sub = parts[0];
+        if (sub && sub !== 'www' && sub !== 'admin' && sub !== 'super' && sub !== 'gallery' && sub !== 'moonlightx') {
+          return sub;
+        }
+      }
+      return null;
+    }
+
+    function getUsernameFromPath() {
+      const path = (window.location.pathname || '').replace(/^\/+|\/+$/g, '');
+      const parts = path.split('/').filter(Boolean);
+      if (!parts.length || parts[0] === 'admin' || parts[0] === 'super' || parts[0] === 'gallery') return null;
+      return parts[0];
+    }
+
+    function getUsernameFromHash() {
+      const hash  = (window.location.hash || '').replace(/^#\/?/, '');
+      const parts = hash.split('/').filter(Boolean);
+      if (!parts.length || parts[0] === 'admin' || parts[0] === 'super' || parts[0] === 'gallery') return null;
+      return parts[0];
+    }
+
+    function getClientUsername() {
+      return getUsernameFromSubdomain() || getUsernameFromPath() || getUsernameFromHash();
+    }
+
+    /* ── Report handler for React app ── */
+    window.__mlxReportHandler = async function(imageId, reason) {
+      const reportId = Date.now() + '_' + Math.random().toString(36).slice(2);
+      const reportData = {
+        imageId,
+        reason:      reason || 'inappropriate',
+        clientId:    window.__mlxClientId,
+        clientName:  window.__mlxClientName,
+        imagePath:   window.__mlxImgPath + '/' + imageId,
+        reportedAt:  new Date().toISOString(),
+        status:      'pending',
+        reporterInfo: { userAgent: navigator.userAgent }
+      };
+      await set(ref(db, 'reports/' + reportId), reportData);
+      await set(ref(db, 'superAdmin/reports/' + reportId), reportData);
+      if (window.__mlxClientId && window.__mlxClientId !== 'global') {
+        try {
+          const cntRef = ref(db, `clients/${window.__mlxClientId}/reports/${imageId}/count`);
+          const snap = await get(cntRef);
+          const curCount = snap.exists() ? snap.val() : 0;
+          await set(cntRef, curCount + 1);
+        } catch(e) {}
+      }
+    };
+
+    /* ── Visit tracking ── */
+    async function trackVisit(clientId) {
+      if (!clientId || clientId === 'global') return;
+      try {
+        const today   = new Date().toISOString().slice(0, 10);
+        const infoRef = ref(db, `clients/${clientId}/info`);
+        const snap    = await get(infoRef);
+        const cur     = snap.exists() ? snap.val() : {};
+        const upd     = { totalVisits: (cur.totalVisits || 0) + 1 };
+        if (cur.todayKey === today) { upd.todayVisits = (cur.todayVisits || 0) + 1; }
+        else { upd.todayVisits = 1; upd.todayKey = today; }
+        await update(infoRef, upd);
+        await update(ref(db, `superAdmin/clients/${clientId}`), upd).catch(() => {});
+      } catch(e) { console.warn('Visit track:', e.message); }
+    }
+
+    /* ── Execute scripts injected via innerHTML ── */
+    function execScriptsIn(el) {
+      el.querySelectorAll('script').forEach(old => {
+        if (!old || !old.parentNode) return;
+        const s = document.createElement('script');
+        if (old.src) { s.src = old.src; s.async = true; }
+        else { s.textContent = old.textContent; }
+        old.parentNode.replaceChild(s, old);
+      });
+    }
+
+    /* ── Inject popunder ── */
+    function injectPopunder(code) {
+      if (!code) return;
+      const div = document.getElementById('mlx-popunder-slot');
+      if (div) { div.innerHTML = code; execScriptsIn(div); }
+    }
+
+    /* ── Set slot dimensions to match ad size ── */
+    function setSlotSize(slotId, width, height) {
+      var el = document.getElementById(slotId);
+      if (!el) return;
+      el.style.width = width;
+      el.style.height = height;
+      el.style.minWidth = width;
+      el.style.minHeight = height;
+      el.style.overflow = 'hidden';
+      el.style.display = 'block';
+    }
+
+    function applySlotSize(slotId) {
+      var isMobile = (window.innerWidth || document.documentElement.clientWidth || document.body.clientWidth) < 768;
+      if (slotId === 'adsterra-top-leaderboard') {
+        setSlotSize('adsterra-top-leaderboard', isMobile ? '320px' : '728px', isMobile ? '50px' : '90px');
+      } else if (slotId === 'adsterra-native-incontent') {
+        setSlotSize('adsterra-native-incontent', '300px', '250px');
+      } else if (slotId === 'adsterra-sidebar-skyscraper') {
+        setSlotSize('adsterra-sidebar-skyscraper', '160px', '600px');
+      } else if (slotId === 'adsterra-mobile-sticky') {
+        setSlotSize('adsterra-mobile-sticky', '320px', '50px');
+      } else if (slotId === 'adsterra-bottom-footer') {
+        setSlotSize('adsterra-bottom-footer', isMobile ? '320px' : '728px', isMobile ? '50px' : '90px');
+      }
+    }
+
+    /* ── Inject banner/box ads into React ad slots ── */
+    function injectBannerAds(ads) {
+      if (!ads) return;
+
+      function inject(slotId, code) {
+        if (!code || !code.trim()) return false;
+        var el = document.getElementById(slotId);
+        if (!el) return false;
+        if (el.dataset.adInjected === '1') return true;
+        applySlotSize(slotId);
+        var iframe = document.createElement('iframe');
+        iframe.style.width = '100%';
+        iframe.style.height = '100%';
+        iframe.style.border = 'none';
+        iframe.style.overflow = 'hidden';
+        iframe.scrolling = 'no';
+        iframe.setAttribute('frameborder', '0');
+        el.innerHTML = '';
+        el.appendChild(iframe);
+        el.dataset.adInjected = '1';
+        try {
+          var doc = iframe.contentWindow.document;
+          doc.open();
+          doc.write('<!DOCTYPE html><html><head><style>html,body{margin:0;padding:0;overflow:hidden;background:transparent;display:flex;justify-content:center;align-items:center;height:100%;}</style></head><body>' + code + '</body></html>');
+          doc.close();
+        } catch (e) {
+          console.warn('Failed to write ad iframe for ' + slotId, e);
+        }
+        return true;
+      }
+
+      /* Smart Link plain URL hota hai (script nahi) — raw text na dikhe isliye sirf HTML/script code inject karo */
+      function htmlOnly(c) { return (c && c.indexOf('<') !== -1) ? c : ''; }
+
+      var SLOTS = [
+        { id: 'adsterra-top-leaderboard',    code: ads.banner728 || '' },
+        { id: 'adsterra-native-incontent',   code: ads.box300    || '' },
+        { id: 'adsterra-sidebar-skyscraper', code: htmlOnly(ads.smart) },
+        { id: 'adsterra-mobile-sticky',      code: ads.banner320 || '' },
+        { id: 'adsterra-bottom-footer',      code: ads.banner728 || '' }
+      ];
+
+      function tryInjectAll() {
+        var pending = [];
+        for (var i = 0; i < SLOTS.length; i++) {
+          if (!inject(SLOTS[i].id, SLOTS[i].code)) {
+            if (SLOTS[i].code && SLOTS[i].code.trim()) {
+              pending.push(SLOTS[i]);
+            }
+          }
+        }
+        return pending;
+      }
+
+      var pending = tryInjectAll();
+      if (pending.length === 0) return;
+
+      var obs = new MutationObserver(() => {
+        var stillPending = [];
+        for (var i = 0; i < pending.length; i++) {
+          if (!inject(pending[i].id, pending[i].code)) {
+            stillPending.push(pending[i]);
+          }
+        }
+        pending = stillPending;
+        if (pending.length === 0) obs.disconnect();
+      });
+      obs.observe(document.body, { childList: true, subtree: true });
+
+      setTimeout(() => {
+        obs.disconnect();
+        tryInjectAll();
+      }, 90000);
+
+      window.addEventListener('load', function() {
+        setTimeout(function() {
+          tryInjectAll();
+        }, 1000);
+      });
+
+      window.addEventListener('scroll', function onScroll() {
+        var el = document.getElementById('adsterra-bottom-footer');
+        if (el && !el.dataset.adInjected && ads.banner728) {
+          inject('adsterra-bottom-footer', ads.banner728);
+          if (el.dataset.adInjected) {
+            window.removeEventListener('scroll', onScroll);
+          }
+        }
+      }, { passive: true });
+    }
+
+    /* ── Main client resolver ── */
+    async function resolveClient() {
+      const hash = window.location.hash; // #/username/imageId
+      const parts = hash.split('/');
+      const usernameFromHash = parts[1] || '';
+      const imageId  = parts[2] || '';
+
+      if (imageId) {
+        window.__mlxDirectImageId = imageId;
+      }
+
+      const username = getClientUsername();
+
+      if (!username) {
+        window.__mlxImgPath    = 'globalSite/images';
+        window.__mlxCatPath    = 'globalSite/categories';
+        window.__mlxClientId   = 'global';
+        window.__mlxClientName = 'Moon Light X';
+
+        /* Load global ads, site profile, and global hero */
+        try {
+          const [adsSnap, profSnap, heroSnap] = await Promise.all([
+            get(ref(db, 'globalSite/ads')),
+            get(ref(db, 'globalSite/profile')),
+            get(ref(db, 'globalSite/hero'))
+          ]);
+          const ads   = adsSnap.exists()  ? adsSnap.val()  : {};
+          const prof  = profSnap.exists() ? profSnap.val() : {};
+          const gHero = heroSnap.exists() ? heroSnap.val() : {};
+          window.__mlxAds = {
+            popunder:  ads.popunder  || '',
+            banner728: ads.banner728 || '',
+            banner320: ads.banner320 || '',
+            box300:    ads.box300    || '',
+            smart:     ads.smart     || ''
+          };
+          window.__mlxProfile = {
+            bio:       prof.bio    || '',
+            avatar:    prof.avatar || '',
+            instagram: '',
+            telegram:  '',
+            socialLinks: { instagram: '', telegram: '' }
+          };
+          window.__mlxHero = {
+            title:      gHero.title      || 'Moon Light X Premium HD Showcase',
+            subtitle:   gHero.subtitle   || 'Exclusive high resolution curated adult gallery photography.',
+            buttonText: gHero.buttonText || 'View Featured Gallery',
+            bgImage:    gHero.bgImage    || ''
+          };
+          try {
+            localStorage.setItem('mnx_ads_global', JSON.stringify(window.__mlxAds));
+            localStorage.setItem('mnx_prof_global', JSON.stringify(window.__mlxProfile));
+            localStorage.setItem('mnx_hero_global', JSON.stringify(window.__mlxHero));
+          } catch(e){}
+          if (prof.name) {
+            window.__mlxClientName = prof.name;
+            document.title = `${prof.name} — Premium 18+ Gallery`;
+          }
+          injectPopunder(window.__mlxAds.popunder);
+          injectBannerAds(window.__mlxAds);
+        } catch(e) {
+          console.warn('Global site data load error:', e);
+        }
+        window.dispatchEvent(new CustomEvent('mlx-client-resolved', { detail: { clientId: 'global', imgPath: 'globalSite/images', catPath: 'globalSite/categories' } }));
+        window.__mlxDataReady = true;
+        return true;
+      }
+
+      try {
+        let client = null;
+
+        let clientId = null;
+        let clientData = null;
+
+        /* Fetch client directly from `clients/${username}` node */
+        const clientSnap = await get(ref(db, 'clients/' + username));
+        if (clientSnap.exists()) {
+          clientData = clientSnap.val();
+          clientId = clientData.clientId || username;
+        } else {
+          /* Also check directly if username is clientId or has info node at clients/${username}/info */
+          const directInfoSnap = await get(ref(db, 'clients/' + username + '/info'));
+          if (directInfoSnap.exists()) {
+            clientData = directInfoSnap.val();
+            clientId = username;
+          }
+        }
+
+        if (!clientData || clientData.status === 'deleted' || clientData.active === false) {
+          document.body.innerHTML = `
+    <div style="
+      display:flex;flex-direction:column;align-items:center;
+      justify-content:center;height:100vh;background:#050505;
+      color:#fff;font-family:sans-serif;text-align:center;gap:16px">
+      <div style="font-size:48px">🚫</div>
+      <div style="font-size:24px;font-weight:700">Page Not Found</div>
+      <div style="font-size:14px;color:#666">
+        This gallery is no longer available.
       </div>
-    </aside>
-    <div class="main" id="cl-main">
+    </div>`;
+          return false;
+        }
 
-      <!-- DASHBOARD -->
-      <div class="page on" id="cl-page-dashboard">
-        <div class="phdr"><div class="ptitle">📊 My Dashboard</div></div>
-        <div class="sgrid">
-          <div class="scard g"><div class="slbl">My Earning</div><div class="sval" id="cl-d-earn">₹0</div><div class="ssub">All time</div></div>
-          <div class="scard b"><div class="slbl">This Month</div><div class="sval" id="cl-d-month">₹0</div></div>
-          <div class="scard y"><div class="slbl">Total Visits</div><div class="sval" id="cl-d-visits">0</div></div>
-          <div class="scard r"><div class="slbl">Today</div><div class="sval" id="cl-d-today">0</div></div>
-          <div class="scard p"><div class="slbl">Total Images</div><div class="sval" id="cl-d-images">0</div></div>
-          <div class="scard b"><div class="slbl">My Share %</div><div class="sval" id="cl-d-pct">—</div></div>
-        </div>
-        <div class="card">
-          <div class="chdr"><div class="ctitle">💰 Earning Progress</div></div>
-          <div class="cbody">
-            <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--mu);margin-bottom:4px">
-              <span>This month</span><span id="cl-earn-pct-lbl">0%</span>
-            </div>
-            <div class="earn-bar"><div class="earn-fill" id="cl-earn-fill" style="width:0%"></div></div>
-          </div>
-        </div>
-        <div class="card">
-          <div class="chdr"><div class="ctitle">🆕 Recent Images</div><button class="btn btn-g btn-sm" data-cl-goto="images">View All →</button></div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(75px,1fr));gap:8px;padding:16px" id="cl-dash-imgs"></div>
-        </div>
-      </div>
+        if (clientId) {
+          const cid = clientId;
 
-      <!-- IMAGES -->
-      <div class="page" id="cl-page-images">
-        <div class="card">
-          <div class="chdr">
-            <div class="ctitle">🖼️ My Images</div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-              <input type="search" id="cl-q-img" placeholder="🔍 Search..." style="padding:7px 12px;background:var(--bg);border:1px solid var(--br);border-radius:10px;color:var(--tx);font-size:12px;outline:none;width:150px"/>
-              <select id="cl-f-cat" style="padding:7px 12px;background:var(--bg);border:1px solid var(--br);border-radius:10px;color:var(--tx);font-size:12px;outline:none">
-                <option value="">All Categories</option>
-              </select>
-              <button class="btn btn-b btn-sm" id="cl-btn-add-img-page">+ Add Image</button>
-            </div>
-          </div>
-          <div class="twrap"><table>
-            <thead><tr><th>Thumb</th><th>Title/ID</th><th>Category</th><th>Flags</th><th>Stats</th><th>Actions</th></tr></thead>
-            <tbody id="cl-img-tbody"></tbody>
-          </table></div>
-          <div class="tfoot" id="cl-img-foot"></div>
-        </div>
-      </div>
+          try { localStorage.setItem('mnx_client_id_' + username, cid); } catch(e){}
 
-      <!-- CATEGORIES -->
-      <div class="page" id="cl-page-categories">
-        <div class="card">
-          <div class="chdr"><div class="ctitle">📂 My Categories</div><button class="btn btn-b btn-sm" id="cl-btn-add-cat">+ Add Category</button></div>
-          <div class="twrap"><table>
-            <thead><tr><th>ID</th><th>Name</th><th>Images</th><th>Actions</th></tr></thead>
-            <tbody id="cl-cat-tbody"></tbody>
-          </table></div>
-        </div>
-      </div>
+          window.__mlxClientId   = cid;
+          window.__mlxImgPath    = 'clients/' + cid + '/images';
+          window.__mlxCatPath    = 'clients/' + cid + '/categories';
+          window.__mlxClientName = clientData.name || username;
+          if (clientData.name) document.title = `${clientData.name} — Premium 18+ Gallery`;
 
-      <!-- PROFILE / SITE SETTINGS -->
-      <div class="page" id="cl-page-profile">
-        <div class="phdr"><div class="ptitle">✏️ My Profile &amp; Social Links</div></div>
-        <div class="card">
-          <div class="chdr"><div class="ctitle">👤 Profile Info</div></div>
-          <div class="cbody" style="display:grid;gap:14px">
-            <div>
-              <label style="font-size:11px;font-weight:600;color:var(--mu);text-transform:uppercase;letter-spacing:.05em;display:block;margin-bottom:6px">Display Name (visitors ko dikhega)</label>
-              <input id="cl-p-name" placeholder="Ravi Gallery" style="width:100%;padding:9px 13px;background:var(--bg);border:1px solid var(--br);border-radius:10px;color:var(--tx);font-size:13px;outline:none;box-sizing:border-box"/>
-            </div>
-            <div>
-              <label style="font-size:11px;font-weight:600;color:var(--mu);text-transform:uppercase;letter-spacing:.05em;display:block;margin-bottom:6px">Bio / Description (gallery ke baare mein)</label>
-              <textarea id="cl-p-bio" placeholder="Premium 18+ content gallery..." style="width:100%;min-height:70px;padding:9px 13px;background:var(--bg);border:1px solid var(--br);border-radius:10px;color:var(--tx);font-size:13px;outline:none;resize:vertical;box-sizing:border-box"></textarea>
-            </div>
-            <div>
-              <label style="font-size:11px;font-weight:600;color:var(--mu);text-transform:uppercase;letter-spacing:.05em;display:block;margin-bottom:6px">Profile / Banner Image URL</label>
-              <input id="cl-p-avatar" type="url" placeholder="https://i.imgur.com/yourphoto.jpg" style="width:100%;padding:9px 13px;background:var(--bg);border:1px solid var(--br);border-radius:10px;color:var(--tx);font-size:13px;outline:none;box-sizing:border-box"/>
-            </div>
-          </div>
-        </div>
-        <div class="card" style="margin-top:14px">
-          <div class="chdr"><div class="ctitle">🔗 Social Media Links</div></div>
-          <div class="cbody" style="display:grid;gap:12px">
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-              <div>
-                <label style="font-size:11px;font-weight:600;color:var(--mu);display:block;margin-bottom:5px">📸 Instagram URL</label>
-                <input id="cl-p-instagram" type="url" placeholder="https://instagram.com/username" style="width:100%;padding:9px 13px;background:var(--bg);border:1px solid var(--br);border-radius:10px;color:var(--tx);font-size:12px;outline:none;box-sizing:border-box"/>
-              </div>
-              <div>
-                <label style="font-size:11px;font-weight:600;color:var(--mu);display:block;margin-bottom:5px">📱 Telegram URL</label>
-                <input id="cl-p-telegram" type="url" placeholder="https://t.me/username" style="width:100%;padding:9px 13px;background:var(--bg);border:1px solid var(--br);border-radius:10px;color:var(--tx);font-size:12px;outline:none;box-sizing:border-box"/>
-              </div>
-            </div>
-            <div style="font-size:11px;color:var(--mu);background:var(--s2);padding:10px 14px;border-radius:8px">
-              ⚠️ <strong>Note:</strong> Sirf social links daal sakte ho — legal policies (Terms, Privacy, DMCA) change nahi hongi.
-            </div>
-          </div>
-        </div>
-        <div style="margin-top:16px;display:flex;gap:10px;justify-content:flex-end">
-          <button class="btn btn-g btn-sm" id="cl-p-reset">↩ Reset</button>
-          <button class="btn btn-r" id="cl-p-save">💾 Save Profile</button>
-        </div>
-        <div id="cl-p-msg" style="margin-top:12px;font-size:12px;text-align:right;display:none"></div>
-      </div>
+          let p = {};
+          try {
+            const pSnap = await get(ref(db, `clients/${cid}/info/profile`));
+            if (pSnap.exists()) p = pSnap.val();
+          } catch(e) {}
 
-            <!-- EARNING -->
-      <div class="page" id="cl-page-earning">
-        <div class="phdr"><div class="ptitle">💰 My Earning</div></div>
-        <div class="sgrid">
-          <div class="scard g"><div class="slbl">Total Earned</div><div class="sval" id="cl-e-total">₹0</div></div>
-          <div class="scard b"><div class="slbl">My Share</div><div class="sval" id="cl-e-pct">—</div></div>
-        </div>
-        <div class="card">
-          <div class="chdr"><div class="ctitle">📋 Earning History</div></div>
-          <div class="twrap"><table>
-            <thead><tr><th>Date</th><th>Total Added</th><th>My Share</th><th>Note</th></tr></thead>
-            <tbody id="cl-earn-tbody"></tbody>
-          </table></div>
-        </div>
-      </div>
+          window.__mlxProfile = {
+            bio:       p.bio       || '',
+            avatar:    p.avatar    || '',
+            instagram: p.instagram || '',
+            telegram:  p.telegram  || '',
+            socialLinks: {
+              instagram: p.instagram || '',
+              telegram:  p.telegram  || ''
+            }
+          };
 
-    </div>
-  </div>
-</div>
+          let ads = {};
+          try {
+            const adsSnap = await get(ref(db, `clients/${cid}/info/ads`));
+            if (adsSnap.exists()) ads = adsSnap.val();
+          } catch(e) {}
+          window.__mlxAds = {
+            popunder:  ads.popunder  || clientData.adPopunder  || '',
+            banner728: ads.banner728 || clientData.adBanner728 || '',
+            banner320: ads.banner320 || clientData.adBanner320 || '',
+            box300:    ads.box300    || clientData.adBox300    || '',
+            smart:     ads.smart     || clientData.adSmart     || ''
+          };
 
-<!-- ══ SUPER ADMIN: CLIENT MODAL ════════════════════════════════════════ -->
-<div class="overlay" id="sa-client-modal" style="display:none">
-  <div class="modal">
-    <h2 id="sa-cm-title">👥 Add New Client</h2>
-    <div class="fgrid">
-      <div class="fg full"><label>Client Name *</label><input id="sa-cm-name" placeholder="John Gallery"/></div>
-      <div class="fg full">
-        <label>Username * <span style="color:var(--mu);font-weight:400">(URL mein aayega — sirf lowercase, no spaces)</span></label>
-        <div style="display:flex;align-items:center;gap:8px">
-          <input id="sa-cm-username" placeholder="johngallery" style="flex:1;padding:9px 13px;background:var(--bg);border:1px solid var(--br);border-radius:10px;color:var(--tx);font-size:13px;outline:none" oninput="this.value=this.value.toLowerCase().replace(/[^a-z0-9-]/g,'')"/>
-        </div>
-        <div style="font-size:10px;color:var(--mu);margin-top:4px" id="sa-username-preview">Preview: —</div>
-      </div>
-      <div class="fg full"><label>Client Gmail * (for their login)</label><input id="sa-cm-email" type="email" placeholder="client@gmail.com"/></div>
-      <div class="fg full">
-        <label>Earning Share % — Client gets: <span id="sa-pct-val">40</span>% | You keep: <span id="sa-keep-val">60</span>%</label>
-        <input type="range" id="sa-cm-pct" min="0" max="100" value="40" style="width:100%;accent-color:var(--red);margin-top:6px"/>
-      </div>
-      <div class="fg"><label>Status</label>
-        <select id="sa-cm-status"><option value="active">Active</option><option value="inactive">Inactive</option></select>
-      </div>
-      <div class="fg"><label>Adsterra Site ID</label><input id="sa-cm-adsterra" placeholder="123456"/></div>
-      <div class="fg full"><label>Notes</label><textarea id="sa-cm-notes" style="min-height:55px"></textarea></div>
-      <div class="fg full" style="grid-column:1/-1;border-top:1px solid var(--br);padding-top:14px;margin-top:4px">
-        <div style="font-size:11px;font-weight:700;color:var(--mu);text-transform:uppercase;letter-spacing:.06em;margin-bottom:12px">📺 Adsterra Ad Codes — Client ki site pe auto-lagenge</div>
-        <div style="display:grid;gap:12px">
-          <div>
-            <label style="font-size:11px;font-weight:600;color:var(--tx);display:block;margin-bottom:4px">🔴 Popunder <span style="color:var(--mu);font-weight:400">(sabse zyada earning)</span></label>
-            <textarea id="sa-cm-ad-popunder" style="width:100%;min-height:55px;padding:8px 10px;background:var(--bg);border:1px solid var(--br);border-radius:8px;color:var(--tx);font-family:monospace;font-size:10px;outline:none;resize:vertical;box-sizing:border-box" placeholder="&lt;script&gt;...popunder...&lt;/script&gt;"></textarea>
-          </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-            <div>
-              <label style="font-size:11px;font-weight:600;color:var(--tx);display:block;margin-bottom:4px">📐 Banner 728×90 <span style="color:var(--mu);font-weight:400">(desktop)</span></label>
-              <textarea id="sa-cm-ad-banner728" style="width:100%;min-height:50px;padding:8px 10px;background:var(--bg);border:1px solid var(--br);border-radius:8px;color:var(--tx);font-family:monospace;font-size:10px;outline:none;resize:vertical;box-sizing:border-box" placeholder="&lt;script&gt;...728x90...&lt;/script&gt;"></textarea>
-            </div>
-            <div>
-              <label style="font-size:11px;font-weight:600;color:var(--tx);display:block;margin-bottom:4px">📱 Banner 320×50 <span style="color:var(--mu);font-weight:400">(mobile)</span></label>
-              <textarea id="sa-cm-ad-banner320" style="width:100%;min-height:50px;padding:8px 10px;background:var(--bg);border:1px solid var(--br);border-radius:8px;color:var(--tx);font-family:monospace;font-size:10px;outline:none;resize:vertical;box-sizing:border-box" placeholder="&lt;script&gt;...320x50...&lt;/script&gt;"></textarea>
-            </div>
-            <div>
-              <label style="font-size:11px;font-weight:600;color:var(--tx);display:block;margin-bottom:4px">📦 Box 300×250 <span style="color:var(--mu);font-weight:400">(in-content)</span></label>
-              <textarea id="sa-cm-ad-box300" style="width:100%;min-height:50px;padding:8px 10px;background:var(--bg);border:1px solid var(--br);border-radius:8px;color:var(--tx);font-family:monospace;font-size:10px;outline:none;resize:vertical;box-sizing:border-box" placeholder="&lt;script&gt;...300x250...&lt;/script&gt;"></textarea>
-            </div>
-            <div>
-              <label style="font-size:11px;font-weight:600;color:var(--tx);display:block;margin-bottom:4px">🔗 Smart Link</label>
-              <textarea id="sa-cm-ad-smart" style="width:100%;min-height:50px;padding:8px 10px;background:var(--bg);border:1px solid var(--br);border-radius:8px;color:var(--tx);font-family:monospace;font-size:10px;outline:none;resize:vertical;box-sizing:border-box" placeholder="&lt;script&gt;...smart link...&lt;/script&gt;"></textarea>
-            </div>
-          </div>
-        </div>
-        <div style="font-size:10px;color:var(--mu);background:var(--s2);padding:8px 12px;border-radius:7px;margin-top:10px">
-          ℹ️ Adsterra se code copy karo → paste karo → Save. Client ki gallery pe auto activate.
-        </div>
-      </div>
-    </div>
-    <div class="mfoot">
-      <button class="btn btn-g" id="sa-cm-cancel">Cancel</button>
-      <button class="btn btn-r" id="sa-cm-save">💾 Save & Generate URLs</button>
-    </div>
-  </div>
-</div>
+          let hero = {};
+          try {
+            const hSnap = await get(ref(db, `clients/${cid}/info/hero`));
+            if (hSnap.exists()) hero = hSnap.val();
+          } catch(e) {}
 
-<!-- ══ SHARE MODAL ════════════════════════════════════════════════════════ -->
-<div class="overlay" id="share-modal" style="display:none">
-  <div class="modal">
-    <h2>📤 Share with Client</h2>
-    <div style="font-size:12px;color:var(--mu);margin-bottom:20px">Client: <strong id="sm-name" style="color:var(--tx)">—</strong></div>
+          const cName = clientData.name || username;
+          window.__mlxHero = {
+            title:      hero.title      || clientData.hero?.title      || `${cName} Premium HD Showcase`,
+            subtitle:   hero.subtitle   || clientData.hero?.subtitle   || `Exclusive high resolution curated adult gallery photography for ${cName}.`,
+            buttonText: hero.buttonText || clientData.hero?.buttonText || `View Featured Gallery`,
+            bgImage:    hero.bgImage    || clientData.hero?.bgImage    || ''
+          };
 
-    <div style="margin-bottom:14px">
-      <div style="font-size:10px;font-weight:800;color:var(--grn);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px">⚙️ Admin Panel URL</div>
-      <div style="background:var(--bg);border:1px solid #0d4015;border-radius:12px;padding:12px 14px;margin-bottom:8px">
-        <div id="sm-admin-url" style="font-size:12px;color:var(--grn);font-family:monospace;word-break:break-all"></div>
-      </div>
-      <div style="display:flex;gap:6px">
-        <button class="btn btn-grn btn-sm" id="sm-copy-admin">📋 Copy</button>
-        <button class="btn btn-g btn-sm" id="sm-open-admin">🔗 Open</button>
-      </div>
-      <div style="font-size:10px;color:var(--mu2);margin-top:5px">Client apni Gmail se login karega</div>
-    </div>
+          window.__mlxDemoMode    = false;
+          window.__mlxUseDemoData = false;
+          window.__mlxSampleData  = [];
+          window.__mlxFakeData    = false;
 
-    <div style="margin-bottom:20px">
-      <div style="font-size:10px;font-weight:800;color:var(--blu);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px">🌐 Real Site URL</div>
+          try {
+            localStorage.setItem('mnx_ads_' + cid, JSON.stringify(window.__mlxAds));
+            localStorage.setItem('mnx_prof_' + cid, JSON.stringify(window.__mlxProfile));
+            localStorage.setItem('mnx_hero_' + cid, JSON.stringify(window.__mlxHero));
+          } catch(e){}
 
-      <!-- Warning if public URL not set -->
-      <div id="sm-public-warn" style="display:none;align-items:center;gap:8px;background:#2d1700;border:1px solid #f59e0b;border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:11px;color:#fcd34d">
-        ⚠️ <span>Public Site URL set nahi hai — Settings mein jaake set karo pehle!</span>
-      </div>
+          trackVisit(cid);
+          injectPopunder(window.__mlxAds.popunder);
+          injectBannerAds(window.__mlxAds);
+          window.dispatchEvent(new CustomEvent('mlx-client-resolved', { detail: { clientId: cid, imgPath: window.__mlxImgPath, catPath: window.__mlxCatPath } }));
+        }
+      } catch(e) {
+        console.warn('Resolver error:', e);
+      }
+      window.__mlxDataReady = true;
+      return true;
+    }
 
-      <div style="background:var(--bg);border:1px solid #1a3060;border-radius:12px;padding:12px 14px;margin-bottom:8px">
-        <div id="sm-site-url" style="font-size:12px;color:var(--blu);font-family:monospace;word-break:break-all"></div>
-      </div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap">
-        <button class="btn btn-sm" style="background:#0a1225;color:var(--blu);border:1px solid #1a3060" id="sm-copy-site">📋 Copy</button>
-        <button class="btn btn-g btn-sm" id="sm-open-site">🔗 Open</button>
-        <button class="btn btn-sm" style="background:#0a1225;color:#7dd3fc;border:1px solid #7dd3fc;font-weight:700" id="sm-download-site">📦 Download Site File</button>
-      </div>
-      <div style="font-size:10px;color:var(--mu2);margin-top:6px">📦 "Download Site File" = Is client ke liye ek custom HTML file — GitHub Pages ya kisi bhi hosting pe deploy karo</div>
-    </div>
+    let currentUsername = getClientUsername();
 
-    <div style="margin-bottom:20px">
-      <div style="font-size:10px;font-weight:800;color:#f59e0b;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px">🎯 Adsterra Approval URL</div>
-      <div style="background:var(--bg);border:1px solid #3d2800;border-radius:12px;padding:12px 14px;margin-bottom:8px">
-        <div id="sm-adsterra-url" style="font-size:12px;color:#f59e0b;font-family:monospace;word-break:break-all"></div>
-      </div>
-      <div style="display:flex;gap:6px">
-        <button class="btn btn-sm" style="background:#1a1000;color:#f59e0b;border:1px solid #3d2800" id="sm-copy-adsterra">📋 Copy</button>
-        <button class="btn btn-g btn-sm" id="sm-open-adsterra">🔗 Open</button>
-      </div>
-      <div style="font-size:10px;color:var(--mu2);margin-top:5px">Hash route URL — Adsterra mein site submit karne ke liye use karo</div>
-    </div>
+    window.addEventListener('popstate', () => {
+      const newUsername = getClientUsername();
+      if (newUsername !== currentUsername) {
+        currentUsername = newUsername;
+        resolveClient();
+      }
+    });
 
-    <div style="background:var(--bg);border:1px solid var(--br);border-radius:12px;padding:14px;margin-bottom:16px">
-      <div style="font-size:10px;font-weight:700;color:var(--mu);margin-bottom:8px;text-transform:uppercase">📋 Copy All Links (WhatsApp/Email ready)</div>
-      <button class="btn btn-g" id="sm-copy-both" style="width:100%;justify-content:center">📋 Copy All Links</button>
-    </div>
+    window.addEventListener('hashchange', () => {
+      const newUsername = getClientUsername();
+      if (newUsername !== currentUsername) {
+        currentUsername = newUsername;
+        resolveClient();
+      }
+    });
 
-    <button class="btn btn-r" id="sm-close" style="width:100%;justify-content:center">Done ✓</button>
-  </div>
-</div>
+    let appLoaded = false;
+    function loadAppScript() {
+      if (appLoaded) return;
+      appLoaded = true;
+      const s = document.createElement('script');
+      s.src = './app.js';
+      document.head.appendChild(s);
+    }
 
-<!-- ══ CLIENT: IMAGE MODAL ═══════════════════════════════════════════════ -->
-<div class="overlay" id="cl-img-modal" style="display:none">
-  <div class="modal modal-lg">
-    <h2 id="cl-im-title">➕ Add Image</h2>
-    <div class="fgrid">
-      <div class="fg"><label>Image ID *</label><input id="cl-m-id" placeholder="img-001"/></div>
-      <div class="fg"><label>Slug *</label><input id="cl-m-slug" placeholder="my-slug"/></div>
-      <div class="fg full"><label>Title *</label><input id="cl-m-title"/></div>
-      <div class="fg full"><label>Description</label><textarea id="cl-m-desc"></textarea></div>
-      <div class="fg"><label>Category</label><select id="cl-m-cat"><option value="general">General</option></select></div>
-      <div class="fg"><label>Aspect Ratio</label><select id="cl-m-aspect"><option value="portrait">Portrait</option><option value="landscape">Landscape</option><option value="square">Square</option></select></div>
-      <div class="fg full"><label>Thumbnail URL *</label><input id="cl-m-thumb"/><img class="prev-img" id="cl-p-thumb"/></div>
-      <div class="fg full"><label>High Res URL *</label><input id="cl-m-hires"/><img class="prev-img" id="cl-p-hires"/></div>
-      <div class="fg full"><label>Gallery Images (one per line)</label><textarea id="cl-m-gallery" style="min-height:70px"></textarea></div>
-      <div class="fg"><label>Model Name</label><input id="cl-m-model"/></div>
-      <div class="fg"><label>Resolution</label><input id="cl-m-res" placeholder="3840x5120"/></div>
-      <div class="fg"><label>Format</label><select id="cl-m-fmt"><option>WebP</option><option>AVIF</option><option>JPEG</option></select></div>
-      <div class="fg"><label>File Size</label><input id="cl-m-size" placeholder="1.8 MB"/></div>
-      <div class="fg"><label>Views</label><input id="cl-m-views" type="number" value="0"/></div>
-      <div class="fg"><label>Likes</label><input id="cl-m-likes" type="number" value="0"/></div>
-      <div class="fg"><label>Uploaded At</label><input id="cl-m-up" placeholder="Just now"/></div>
-      <div class="fg"><label>Tags (comma sep)</label><input id="cl-m-tags"/></div>
-      <div class="fg full"><label>Flags</label>
-        <div class="checks">
-          <label class="chk"><input type="checkbox" id="cl-m-ft"/> ⭐ Featured</label>
-          <label class="chk"><input type="checkbox" id="cl-m-tr"/> 🔥 Trending</label>
-          <label class="chk"><input type="checkbox" id="cl-m-pp"/> ❤️ Popular</label>
-          <label class="chk"><input type="checkbox" id="cl-m-nw"/> ✨ New</label>
-        </div>
-      </div>
-    </div>
-    <div class="mfoot">
-      <button class="btn btn-g" id="cl-im-cancel">Cancel</button>
-      <button class="btn btn-b" id="cl-im-save">💾 Save Image</button>
-    </div>
-  </div>
-</div>
-
-<!-- ══ CLIENT: CATEGORY MODAL ═══════════════════════════════════════════ -->
-<div class="overlay" id="cl-cat-modal" style="display:none">
-  <div class="modal" style="max-width:440px">
-    <h2 id="cl-cm-title">📂 Add Category</h2>
-    <div class="fg"><label>Category ID *</label><input id="cl-c-id" placeholder="glamour"/></div>
-    <div class="fg"><label>Display Name *</label><input id="cl-c-name" placeholder="Glamour"/></div>
-    <div class="fg"><label>Description</label><textarea id="cl-c-desc" style="min-height:55px"></textarea></div>
-    <div class="mfoot">
-      <button class="btn btn-g" id="cl-cm-cancel">Cancel</button>
-      <button class="btn btn-b" id="cl-cm-save">💾 Save</button>
-    </div>
-  </div>
-</div>
-
-<div id="toast"></div>
-
-<script type="module" src="app.js"></script>
+    resolveClient().then(() => {
+      loadAppScript();
+    }).catch(e => {
+      console.warn(e);
+      loadAppScript();
+    });
+  </script>
 </body>
 </html>

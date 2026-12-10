@@ -55,7 +55,8 @@ let trafficSortAsc   = false;
 function toast(msg, type='ok') {
   const t = document.getElementById('toast');
   t.textContent = msg; t.className = 'on ' + type;
-  clearTimeout(t._t); t._t = setTimeout(() => t.className = '', 3000);
+  t.style.zIndex = '2147483647';          /* modal overlay ke upar dikhe */
+  clearTimeout(t._t); t._t = setTimeout(() => t.className = '', type==='err' ? 7000 : 3000);
 }
 
 // ── AUTH CHECK ─────────────────────────────────────────────────────────
@@ -69,6 +70,13 @@ function checkAuth() {
     throw new Error(`UNAUTHORIZED: Access denied. User "${email}" is not authorized as Super Admin.`);
   }
   return user;
+}
+
+// ── GENERIC TIMEOUT HELPER ─────────────────────────────────────────────
+function withTimeout(promise, ms, label) {
+  let tid;
+  const t = new Promise((_, rej) => { tid = setTimeout(() => rej(new Error((label||'Write') + ' timed out')), ms); });
+  return Promise.race([promise, t]).finally(() => clearTimeout(tid));
 }
 
 // ── SAVE CLIENT WITH TIMEOUT ───────────────────────────────────────────
@@ -1003,8 +1011,41 @@ document.getElementById('sa-cm-save').addEventListener('click', async () => {
       console.warn("Syncing to clients/info failed:", syncErr);
     }
 
+    /* Real site (subdomain/path) client ko `clients/<username>` se dhundhti hai
+       aur ads `clients/<id>/info/ads` ya us node se padhti hai — dono yahan sync karo */
+    let pubSyncErr = null;
+    try {
+      await withTimeout(set(ref(db, `clients/${id}/info/ads`), {
+        popunder:  data.adPopunder,
+        banner728: data.adBanner728,
+        banner320: data.adBanner320,
+        box300:    data.adBox300,
+        smart:     data.adSmart
+      }), 6000, 'Ads sync');
+      await withTimeout(update(ref(db, 'clients/' + username), {
+        clientId:    id,
+        name:        data.name,
+        username:    data.username,
+        status:      data.status,
+        adPopunder:  data.adPopunder,
+        adBanner728: data.adBanner728,
+        adBanner320: data.adBanner320,
+        adBox300:    data.adBox300,
+        adSmart:     data.adSmart
+      }), 6000, 'Public link sync');
+    } catch (pubErr) {
+      console.error('Public sync failed:', pubErr);
+      pubSyncErr = pubErr;
+    }
+
     console.log('✅ Client saved successfully');
-    toast('✅ Client "' + name + '" ' + (saEditId ? 'updated' : 'created') + '!');
+    if (pubSyncErr) {
+      let pm = pubSyncErr.message || 'unknown error';
+      if (pubSyncErr.code === 'PERMISSION_DENIED' || /permission/i.test(pm)) pm = 'Firebase Rules: clients/' + username + ' pe write allowed nahi';
+      toast('⚠️ Client save hua, lekin site pe ads sync FAIL: ' + pm, 'err');
+    } else {
+      toast('✅ Client "' + name + '" ' + (saEditId ? 'updated' : 'created') + '!');
+    }
     document.getElementById('sa-client-modal').style.display = 'none';
 
     try {
@@ -1034,8 +1075,12 @@ document.getElementById('sa-cm-save').addEventListener('click', async () => {
 async function saDeleteClient(id, name) {
   if(!confirm(`Delete client "${name}"?`)) return;
   try {
+    const delCl = saClients.find(x => x.id === id);
     await remove(ref(db, `superAdmin/clients/${id}`));
     try { await remove(ref(db, `clients/${id}/info`)); } catch(e){}
+    if (delCl && delCl.username) {
+      try { await update(ref(db, 'clients/' + delCl.username), { status: 'deleted' }); } catch(e){}
+    }
     saAddLog('del', `Deleted client: "${name}"`);
     toast('🗑️ Client deleted');
   } catch(e) { toast('❌ '+e.message,'err'); }
